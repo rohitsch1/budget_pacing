@@ -20,7 +20,7 @@ export default function ShareDuplicate() {
   if (!session || !existing) {
     return (
       <Screen footer={<Button label="Back to today" onPress={goHome} />}>
-        <Header close title="Shared to Pace" onBack={goHome} />
+        <Header close title="Shared to Daysure" onBack={goHome} />
         <T v="body" color={C.inkMuted}>
           This receipt has already been handled.
         </T>
@@ -86,7 +86,7 @@ export default function ShareDuplicate() {
           <Button kind="secondary" label="Two different payments, add both" onPress={addBoth} />
         </>
       }>
-      <Header close title="Shared to Pace" onBack={goHome} />
+      <Header close title="Shared to Daysure" onBack={goHome} />
 
       <Animated.View entering={FadeInDown.duration(400)} style={{ gap: 6 }}>
         <T v="h1" style={{ fontSize: 26, lineHeight: 30 }}>
@@ -143,7 +143,7 @@ export default function ShareDuplicate() {
       </View>
 
       <T v="small" color={C.inkMuted} style={{ paddingHorizontal: 4 }}>
-        If you keep one, Pace combines the clearest details: it fills in the shop name, account and reference wherever the earlier one was missing them.
+        If you keep one, Daysure combines the clearest details: it fills in the shop name, account and reference wherever the earlier one was missing them.
       </T>
     </Screen>
   );

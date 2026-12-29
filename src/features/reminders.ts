@@ -5,7 +5,7 @@
  *   projected limit. src/app/_layout.tsx reschedules (debounced) whenever the plan or entries change
  *   and when the app returns to the foreground, so the amounts never go stale.
  * - Evening "Log today's spends": a DAILY trigger, or WEEKLY triggers on work days only when quietWeekends is on.
- * All Pace reminders use identifiers prefixed with `pace.` so they can be cancelled before rescheduling.
+ * All Daysure reminders use identifiers prefixed with `pace.` so they can be cancelled before rescheduling.
  */
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -56,7 +56,7 @@ export async function requestReminderPermission(): Promise<boolean> {
   }
 }
 
-/** Cancel every Pace reminder (used before rescheduling and by "Delete all data"). */
+/** Cancel every Daysure reminder (used before rescheduling and by "Delete all data"). */
 export async function cancelReminders(): Promise<void> {
   if (!supported) return;
   try {
@@ -77,7 +77,7 @@ function parseTime(s: string, fallback: [number, number]): [number, number] {
   return [Math.min(23, Number(m[1])), Math.min(59, Number(m[2]))];
 }
 
-/** Whether Pace may post notifications right now (false on web or when denied). */
+/** Whether Daysure may post notifications right now (false on web or when denied). */
 export async function remindersAllowed(): Promise<boolean> {
   if (!supported) return false;
   try {
@@ -118,7 +118,7 @@ function morningJobs(profile: Profile, hour: number, minute: number, days: Weekd
       Notifications.scheduleNotificationAsync({
         identifier: `${PREFIX}morning.${date}`,
         content: {
-          title: 'Pace',
+          title: 'Daysure',
           body: amount != null && amount > 0 ? `You can spend ${fmt(amount, profile.currency)} today` : 'See what you can spend today',
           data: { url: '/' },
         },
@@ -159,7 +159,7 @@ async function doSchedule(profile: Profile): Promise<void> {
 
     if (r.evening) {
       const [hour, minute] = parseTime(r.eveningAt, [21, 0]);
-      const content = { title: 'Pace', body: "Log today's spends, it takes a few seconds", data: { url: '/add-expense' } };
+      const content = { title: 'Daysure', body: "Log today's spends, it takes a few seconds", data: { url: '/add-expense' } };
       if (r.quietWeekends) {
         for (const wd of days) {
           jobs.push(

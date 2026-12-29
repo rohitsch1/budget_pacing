@@ -196,10 +196,10 @@ export const actions = {
   markShareHowToSeen() {
     set({ seenShareHowTo: true });
   },
-  /** Replace everything with a restored backup (already parsed JSON). Throws if it isn't a Pace backup. */
+  /** Replace everything with a restored backup (already parsed JSON). Throws if it isn't a Daysure backup. */
   restore(data: unknown) {
     const d = data as Partial<AppState> & { app?: string };
-    if (!d || typeof d !== 'object' || !d.profile || !Array.isArray(d.entries)) throw new Error('Not a Pace backup file');
+    if (!d || typeof d !== 'object' || !d.profile || !Array.isArray(d.entries)) throw new Error('Not a Daysure backup file');
     state = migrate(d);
     persist();
     listeners.forEach((l) => l());

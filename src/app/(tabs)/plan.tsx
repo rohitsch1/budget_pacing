@@ -149,7 +149,7 @@ function Bills() {
             </View>
           ))
         ) : (
-          <Empty text={hasAny ? 'Nothing else due before payday.' : 'No bills or loans yet. Add rent, utilities or loans and Pace keeps them out of your daily limit.'} />
+          <Empty text={hasAny ? 'Nothing else due before payday.' : 'No bills or loans yet. Add rent, utilities or loans and Daysure keeps them out of your daily limit.'} />
         )}
       </ListCard>
 
@@ -227,7 +227,7 @@ function Income() {
       </ListCard>
       {t.irregularBuffer > 0 ? (
         <T v="caption" color={C.inkMuted}>
-          {`Your income varies, so Pace plans on ${fmt(t.income, cur)} and keeps ${fmt(t.irregularBuffer, cur)} as a buffer for slower months.`}
+          {`Your income varies, so Daysure plans on ${fmt(t.income, cur)} and keeps ${fmt(t.irregularBuffer, cur)} as a buffer for slower months.`}
         </T>
       ) : null}
 
@@ -399,7 +399,7 @@ function SavingsGoals() {
       </Pressable>
       {!goals.length ? (
         <T v="caption" color={C.inkMuted}>
-          Saving up for something? Add a goal and Pace sets aside a little each month so it&apos;s ready on time.
+          Saving up for something? Add a goal and Daysure sets aside a little each month so it&apos;s ready on time.
         </T>
       ) : null}
     </>

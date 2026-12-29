@@ -58,7 +58,7 @@ export default function ShareUnread() {
           <Button label={!n ? 'Enter an amount' : !category ? 'Pick a category' : `Save ${fmt(n, currency)}${p?.payee ? ` to ${p.payee}` : ''}`} disabled={!n || !category} onPress={save} />
         </>
       }>
-      <Header close title="Shared to Pace" onBack={close} right={<TextLink label="Try another" onPress={tryAnother} />} />
+      <Header close title="Shared to Daysure" onBack={close} right={<TextLink label="Try another" onPress={tryAnother} />} />
 
       <Animated.View entering={FadeInDown.duration(400)} style={{ flexDirection: 'row', gap: 14, alignItems: 'center', backgroundColor: C.amberSoft, borderRadius: 18, padding: 14 }}>
         {session?.imageUri ? (

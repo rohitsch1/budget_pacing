@@ -1,5 +1,5 @@
 /**
- * Onboarding building blocks: the chat-style scaffold, Pace / reply bubbles with pop-in motion,
+ * Onboarding building blocks: the chat-style scaffold, Daysure / reply bubbles with pop-in motion,
  * amount + due-day inputs, toggles and the edit-mode aware navigation hook.
  */
 import { type Href, router, useLocalSearchParams } from 'expo-router';
@@ -177,7 +177,7 @@ export function Bubble({ children, delay = 150 }: { children: ReactNode; delay?:
   );
 }
 
-/** Pace's reply to the user's answer (right aligned, harbor). Re-animates when `k` changes. */
+/** Daysure's reply to the user's answer (right aligned, harbor). Re-animates when `k` changes. */
 export function Reply({ children, k, delay = 250 }: { children: ReactNode; k?: string; delay?: number }) {
   return (
     <Animated.View key={k} entering={FadeIn.delay(delay).duration(350)} style={{ alignSelf: 'flex-end', maxWidth: '88%' }}>

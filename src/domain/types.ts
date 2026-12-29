@@ -29,7 +29,7 @@ export interface Debt {
   dir: 'owe' | 'owed';
 }
 
-/** A planned purchase / savings goal. Pace sets aside amount/monthsLeft each month until targetDate. */
+/** A planned purchase / savings goal. Daysure sets aside amount/monthsLeft each month until targetDate. */
 export interface Goal {
   id: string;
   name: string;
@@ -88,7 +88,7 @@ export interface Profile {
   /** date (yyyy-mm-dd) the user acknowledged an overspend on Today */
   overAckDate?: string | null;
   reminders: { morning: boolean; morningAt: string; evening: boolean; eveningAt: string; quietWeekends: boolean };
-  plus: boolean; // Pace Plus — free for everyone during early access (no billing yet)
+  plus: boolean; // Daysure Plus — free for everyone during early access (no billing yet)
 }
 
 export type EntryKind = 'expense' | 'refund' | 'payback' | 'income';
@@ -110,7 +110,7 @@ export interface Entry {
   /** local date-time ISO string of when the payment happened */
   at: string;
   createdAt: string;
-  /** false for planned bills/EMIs paid through Pace — they are already outside the flexible budget */
+  /** false for planned bills/EMIs paid through Daysure — they are already outside the flexible budget */
   countsToBudget: boolean;
   /** for kind 'refund': id of the expense this refund belongs to */
   refundOf?: string;

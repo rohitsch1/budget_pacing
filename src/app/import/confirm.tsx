@@ -76,7 +76,7 @@ export default function ImportConfirm() {
         }>
         <Header title="Can't open this one" />
         <T v="body" color={C.inkMuted}>
-          The screenshot saved for later isn&apos;t on your phone any more, so Pace can&apos;t read it. Discard it, or type the amount yourself.
+          The screenshot saved for later isn&apos;t on your phone any more, so Daysure can&apos;t read it. Discard it, or type the amount yourself.
         </T>
         {waiting > 1 ? (
           <T v="small" color={C.inkMuted}>{`${waiting - 1} more waiting after this one.`}</T>
@@ -103,7 +103,7 @@ export default function ImportConfirm() {
       <Screen footer={<Button label="Type it instead" onPress={() => router.replace('/add-expense')} />}>
         <Header title="Is this right?" />
         <T v="body" color={C.inkMuted}>
-          This receipt isn&apos;t open any more. Share it to Pace again, or type the amount.
+          This receipt isn&apos;t open any more. Share it to Daysure again, or type the amount.
         </T>
       </Screen>
     );
@@ -216,7 +216,7 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
             {`This receipt is in ${cur}, your budget is in ${currency}`}
           </T>
           <T v="small" color={C.amberInk}>
-            {`Pace doesn't convert currencies. Type what it cost you in ${currency} (check your bank or card statement).`}
+            {`Daysure doesn't convert currencies. Type what it cost you in ${currency} (check your bank or card statement).`}
           </T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: home ? C.line : '#C79A4A' }}>
             <T v="bodySemi" color={C.inkMuted}>

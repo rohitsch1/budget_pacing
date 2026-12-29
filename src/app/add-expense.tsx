@@ -187,7 +187,7 @@ export default function AddExpense() {
       </ScrollView>
 
       <View style={{ alignItems: 'center' }}>
-        <TextLink label="Paid in another app? Share the receipt to Pace" onPress={() => router.push('/share/how-to')} />
+        <TextLink label="Paid in another app? Share the receipt to Daysure" onPress={() => router.push('/share/how-to')} />
       </View>
     </Screen>
   );

@@ -4,7 +4,7 @@ import { Alert, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, PaceMark, Ring, T } from '@/components/ui';
+import { Button, DaysureMark, Ring, T } from '@/components/ui';
 import { fmt } from '@/domain/money';
 import { applyBackup, pickBackup } from '@/features/backup';
 import { useStore } from '@/store';
@@ -23,13 +23,13 @@ async function restore() {
             applyBackup(b);
             router.replace('/');
           } catch {
-            Alert.alert('Could not restore', 'That file is not a Pace backup.');
+            Alert.alert('Could not restore', 'That file is not a Daysure backup.');
           }
         },
       },
     ]);
   } catch (e) {
-    Alert.alert('Could not restore', e instanceof Error ? e.message : 'That file is not a Pace backup.');
+    Alert.alert('Could not restore', e instanceof Error ? e.message : 'That file is not a Daysure backup.');
   }
 }
 
@@ -40,9 +40,9 @@ export default function Welcome() {
     <View style={{ flex: 1, backgroundColor: C.harbor, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20, paddingHorizontal: 24, gap: 24 }}>
       <StatusBar style="light" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <PaceMark size={32} />
+        <DaysureMark size={32} />
         <T color={C.onDark} style={{ fontFamily: F.displayBold, fontSize: 24, letterSpacing: -0.5 }}>
-          Pace
+          Daysure
         </T>
       </View>
 
@@ -67,7 +67,7 @@ export default function Welcome() {
           One number a day.{'\n'}A month that works.
         </T>
         <T color={C.onDarkMuted} style={{ fontSize: 16, lineHeight: 24 }}>
-          Pace sets your bills and savings aside first, then tells you what&apos;s safe to spend today.
+          Daysure sets your bills and savings aside first, then tells you what&apos;s safe to spend today.
         </T>
       </Animated.View>
 

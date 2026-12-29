@@ -6,7 +6,7 @@ import { Bubble, NextButton, ObScaffold, OptionRow, Reply, TextField, useObFlow 
 import { actions, useStore } from '@/store';
 
 const MOODS = [
-  { id: 'control', t: 'Pretty much in control', r: 'Great. Pace will help you keep it that way and spot where small savings hide.' },
+  { id: 'control', t: 'Pretty much in control', r: 'Great. Daysure will help you keep it that way and spot where small savings hide.' },
   { id: 'getting', t: 'Getting by, but no idea where it goes', r: 'Very common. A daily number makes the invisible spending visible.' },
   { id: 'short', t: 'Often short before payday', r: 'You’re not alone. We’ll pace your money so the last week feels as easy as the first.' },
   { id: 'new', t: 'Just started earning', r: 'Perfect time to start. We’ll keep it simple and build good habits early.' },
@@ -40,7 +40,7 @@ export default function Hello() {
           }}
         />
       }>
-      <Bubble>Hi, I&apos;m Pace. I&apos;ll ask a few easy questions about your money. Rough numbers are perfect, and you can change anything later.</Bubble>
+      <Bubble>Hi, I&apos;m Daysure. I&apos;ll ask a few easy questions about your money. Rough numbers are perfect, and you can change anything later.</Bubble>
 
       <View style={{ gap: 8 }}>
         <T v="h2">What should I call you?</T>

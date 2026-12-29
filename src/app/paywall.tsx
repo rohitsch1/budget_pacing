@@ -4,13 +4,13 @@ import { Pressable, View } from 'react-native';
 import { Button, Icon, Pill, Screen, T } from '@/components/ui';
 import { C } from '@/theme/tokens';
 
-/** Everything listed here exists in the app today. Pace Plus is free for everyone during early access. */
+/** Everything listed here exists in the app today. Daysure Plus is free for everyone during early access. */
 const PERKS = [
   { t: 'Full insights and past cycles', s: 'See where your money went, cycle by cycle' },
-  { t: 'Goals and planned purchases', s: 'Pace sets a little aside each month so they are ready on time' },
+  { t: 'Goals and planned purchases', s: 'Daysure sets a little aside each month so they are ready on time' },
   { t: 'Your own categories', s: 'Add, rename or remove categories to match your life' },
   { t: 'CSV export and backup', s: 'Take your spending to a spreadsheet, or back up and restore everything' },
-  { t: 'Screenshot and share import', s: 'Share a payment screenshot to Pace instead of typing it' },
+  { t: 'Screenshot and share import', s: 'Share a payment screenshot to Daysure instead of typing it' },
 ];
 
 export default function Paywall() {
@@ -25,9 +25,9 @@ export default function Paywall() {
       </View>
 
       <View style={{ gap: 8 }}>
-        <Pill label="PACE PLUS" bg={C.mint} fg={C.harbor} />
+        <Pill label="DAYSURE PLUS" bg={C.mint} fg={C.harbor} />
         <T v="h1" color={C.onDark} style={{ fontSize: 30, lineHeight: 33, letterSpacing: -0.8 }}>
-          Pace Plus is free while Pace is in early access
+          Daysure Plus is free while Daysure is in early access
         </T>
         <T v="body" color={C.onDarkMuted}>
           Everything below is already switched on for you. Nothing to buy, no trial, no card.

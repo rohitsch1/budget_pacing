@@ -1,5 +1,5 @@
 /**
- * Shared UI primitives for Pace. Every screen should build from these so the look stays consistent
+ * Shared UI primitives for Daysure. Every screen should build from these so the look stays consistent
  * with the approved design (paper background, harbor ink, mint accent, Space Grotesk numbers).
  */
 import { router } from "expo-router";
@@ -16,7 +16,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { C, F, R, S } from "@/theme/tokens";
 
@@ -345,7 +345,7 @@ export function Card({
   );
 }
 
-/** Pace speaking — chat-style bubble used in onboarding. */
+/** Daysure speaking — chat-style bubble used in onboarding. */
 export function PaceBubble({
   children,
   style,
@@ -360,7 +360,7 @@ export function PaceBubble({
         style,
       ]}
     >
-      <PaceMark size={30} />
+      <DaysureMark size={30} />
       <View
         style={{
           flex: 1,
@@ -400,25 +400,15 @@ export function ReplyBubble({ text }: { text: string }) {
   );
 }
 
-export function PaceMark({ size = 30 }: { size?: number }) {
+/** The Daysure logo: the day's arc, with the sun showing how far through it you are. */
+export function DaysureMark({ size = 30 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48">
-      <Circle cx={24} cy={24} r={24} fill={C.harbor} />
-      <Circle
-        cx={24}
-        cy={24}
-        r={13}
-        fill="none"
-        stroke={C.harborLine}
-        strokeWidth={5}
-      />
-      <Path
-        d="M24 11 A13 13 0 0 1 36.4 28"
-        fill="none"
-        stroke={C.mint}
-        strokeWidth={5}
-        strokeLinecap="round"
-      />
+    <Svg width={size} height={size} viewBox="0 0 96 96">
+      <Rect width={96} height={96} rx={24} fill="#155060" />
+      <Path d="M18 64a30 30 0 0 1 60 0" fill="none" stroke="#2F7384" strokeWidth={8} strokeLinecap="round" />
+      <Path d="M18 64a30 30 0 0 1 47-24.7" fill="none" stroke={C.mint} strokeWidth={8} strokeLinecap="round" />
+      <Circle cx={65} cy={39.3} r={9} fill={C.gold} stroke="#155060" strokeWidth={4} />
+      <Path d="M14 76h68" stroke="#EEF6F5" strokeWidth={6} strokeLinecap="round" />
     </Svg>
   );
 }

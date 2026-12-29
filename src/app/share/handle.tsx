@@ -11,7 +11,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Chip, Icon, PaceMark, Pill, T } from '@/components/ui';
+import { Button, Chip, Icon, DaysureMark, Pill, T } from '@/components/ui';
 import { fmt } from '@/domain/money';
 import { categoriesFor } from '@/domain/budget';
 import { getState } from '@/store';
@@ -99,7 +99,7 @@ function ReadingSheet({ empty, onClose }: { empty: boolean; onClose: () => void 
   return (
     <Sheet>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 18 }}>
-        <PaceMark size={30} />
+        <DaysureMark size={30} />
         <T v="bodySemi" style={{ flex: 1 }}>
           Reading your payment…
         </T>
@@ -137,7 +137,7 @@ function QuickSheet({ result }: { result: PipelineResult }) {
   return (
     <Sheet>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <PaceMark size={30} />
+        <DaysureMark size={30} />
         <T v="small" color={C.inkMuted} style={{ flex: 1 }}>
           Read from your{' '}
           <T v="small" style={{ fontFamily: F.bodyBold }}>

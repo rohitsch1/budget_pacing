@@ -1,5 +1,5 @@
 /**
- * Pace budget engine — the "Smart Daily Spending Allowance".
+ * Daysure budget engine — the "Smart Daily Spending Allowance".
  *
  * Flexible money for the cycle = income − bills − EMIs − routine − savings.
  * Each remaining day gets a share of what's left:
@@ -110,7 +110,7 @@ export function monthsUntil(from: ISODate, to: ISODate): number {
   return Math.max(1, m);
 }
 
-/** Monthly amount Pace sets aside for a goal so it's ready by its target date. */
+/** Monthly amount Daysure sets aside for a goal so it's ready by its target date. */
 export function goalMonthly(g: Goal, date: ISODate = todayISO()): number {
   const left = Math.max(0, (Number(g.amount) || 0) - (Number(g.saved) || 0));
   if (left <= 0) return 0;

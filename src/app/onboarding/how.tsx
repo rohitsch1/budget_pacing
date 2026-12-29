@@ -68,7 +68,7 @@ export default function How() {
         <T v="small" color={C.link} style={{ fontFamily: F.bodySemi }}>
           Before we start
         </T>
-        <T v="h1">Here&apos;s how Pace looks after your money</T>
+        <T v="h1">Here&apos;s how Daysure looks after your money</T>
       </View>
       {STEPS.map((s, i) => (
         <Animated.View

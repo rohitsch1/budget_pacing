@@ -54,7 +54,7 @@ export default function Settings() {
       const ok = await requestReminderPermission();
       setAllowed(ok);
       if (!ok) {
-        Alert.alert('Notifications are off', 'Allow notifications for Pace in your phone settings to get reminders.', [
+        Alert.alert('Notifications are off', 'Allow notifications for Daysure in your phone settings to get reminders.', [
           { text: 'Not now', style: 'cancel' },
           { text: 'Open settings', onPress: () => Linking.openSettings() },
         ]);
@@ -105,7 +105,7 @@ export default function Settings() {
                 applyBackup(b);
                 router.replace('/');
               } catch (e) {
-                Alert.alert('Could not restore', e instanceof Error ? e.message : 'That file is not a Pace backup.');
+                Alert.alert('Could not restore', e instanceof Error ? e.message : 'That file is not a Daysure backup.');
               }
             },
           },
@@ -164,11 +164,11 @@ export default function Settings() {
         <Icon name="edit" size={18} color={C.inkFaint} />
       </Card>
 
-      <SectionLabel>PACE PLUS</SectionLabel>
+      <SectionLabel>DAYSURE PLUS</SectionLabel>
       <ListCard>
         <Row
           label="Free during early access"
-          sub="Every feature is unlocked while Pace is in early access"
+          sub="Every feature is unlocked while Daysure is in early access"
           right={<Pill label="ACTIVE" bg={C.okSoft} fg={C.ok} />}
           onPress={() => router.push('/paywall')}
           last
@@ -207,7 +207,7 @@ export default function Settings() {
       {!allowed && anyOn ? (
         <Card style={{ backgroundColor: C.amberSoft, borderColor: C.amberSoft, gap: 6 }}>
           <T v="small" color={C.amberInk} style={{ fontFamily: F.bodySemi }}>
-            Notifications are turned off for Pace in your phone settings, so no reminders will arrive.
+            Notifications are turned off for Daysure in your phone settings, so no reminders will arrive.
           </T>
           <T v="small" color={C.link} style={{ fontFamily: F.bodySemi }} onPress={() => Linking.openSettings()} accessibilityRole="link">
             Open phone settings
@@ -255,7 +255,7 @@ export default function Settings() {
       <ListCard>
         <Row label="Export spending (CSV)" sub={`${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}, opens in a spreadsheet`} right={spinner('csv')} onPress={onExport} />
         <Row label="Back up data" sub="Save a file with your plan and every entry" right={spinner('backup')} onPress={onBackup} />
-        <Row label="Restore from backup" sub="Replace everything with a Pace backup file" right={spinner('restore')} onPress={onRestore} last />
+        <Row label="Restore from backup" sub="Replace everything with a Daysure backup file" right={spinner('restore')} onPress={onRestore} last />
       </ListCard>
 
       <SectionLabel>PRIVACY</SectionLabel>
@@ -265,7 +265,7 @@ export default function Settings() {
           <T v="bodySemi">Your money data stays on this phone</T>
         </View>
         <T v="small" color={C.inkMuted} style={{ lineHeight: 19 }}>
-          Pace has no account and no server. Your plan, entries and screenshots are stored and read on this device only, and are never uploaded. Exports and backups go only where you choose to share them.
+          Daysure has no account and no server. Your plan, entries and screenshots are stored and read on this device only, and are never uploaded. Exports and backups go only where you choose to share them.
         </T>
       </Card>
 

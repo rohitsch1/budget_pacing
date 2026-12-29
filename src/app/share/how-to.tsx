@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Button, Card, Header, Icon, Screen, T } from '@/components/ui';
+import { Button, Card, DaysureMark, Header, Icon, Screen, T } from '@/components/ui';
 import { CheckDot } from '@/features/capture/ui';
 import { actions, useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
@@ -13,7 +13,7 @@ const APPS: Record<Region, string[]> = {
   India: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Kiwi', 'CRED', 'Amazon Pay', 'WhatsApp Pay'],
   US: ['Venmo', 'Cash App', 'PayPal', 'Zelle', 'Apple Pay', 'Google Wallet', 'Chime'],
 };
-const SHEET = ['Messages', 'Mail', 'Pace', 'Drive', 'More'];
+const SHEET = ['Messages', 'Mail', 'Daysure', 'Drive', 'More'];
 
 export default function ShareHowTo() {
   const profileRegion = useStore((s) => s.profile.region);
@@ -76,7 +76,7 @@ export default function ShareHowTo() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <StepNum n={2} />
               <View style={{ flex: 1, gap: 2 }}>
-                <T v="bodySemi">Tap Share, then Pace</T>
+                <T v="bodySemi">Tap Share, then Daysure</T>
                 <T v="caption" color={C.inkMuted}>
                   No Share button? Take a screenshot and share that.
                 </T>
@@ -84,26 +84,10 @@ export default function ShareHowTo() {
             </View>
             <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, backgroundColor: '#F2F2EF' }}>
               {SHEET.map((s) => {
-                const pace = s === 'Pace';
+                const isUs = s === 'Daysure';
                 return (
                   <View key={s} style={{ alignItems: 'center', gap: 4 }}>
-                    <View
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 18,
-                        backgroundColor: pace ? C.harbor : '#D9D9D6',
-                        borderWidth: pace ? 3 : 0,
-                        borderColor: C.mint,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      {pace ? (
-                        <T v="small" color={C.mint} style={{ fontFamily: F.displayBold }}>
-                          p
-                        </T>
-                      ) : null}
-                    </View>
+                    {isUs ? <DaysureMark size={36} /> : <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#D9D9D6' }} />}
                     <T v="caption" color="#555" style={{ fontSize: 10 }}>
                       {s}
                     </T>
@@ -142,7 +126,7 @@ export default function ShareHowTo() {
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, backgroundColor: C.linkSoft }}>
         <Icon name="pin" size={16} color="#0F4E5C" />
         <T v="caption" color="#0F4E5C" style={{ flex: 1, lineHeight: 17 }}>
-          Keep Pace first in the list: on Android, long-press Pace and choose Pin. On iPhone, tap More, then add Pace to Favourites.
+          Keep Daysure first in the list: on Android, long-press Daysure and choose Pin. On iPhone, tap More, then add Daysure to Favourites.
         </T>
       </View>
     </Screen>

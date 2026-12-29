@@ -11,7 +11,7 @@ import { C, F } from '@/theme/tokens';
 
 const TIPS = [
   ['Tap ', '+', ' after you spend. Amount and category, the rest is optional.'],
-  ['Paid with an app? Open the receipt, tap ', 'Share → Pace', ", and I'll read it for you."],
+  ['Paid with an app? Open the receipt, tap ', 'Share → Daysure', ", and I'll read it for you."],
   ['Your number changes each morning. ', '', "That's the plan working, not a mistake."],
 ];
 
@@ -24,7 +24,7 @@ export default function Done() {
   const toPayday = plan.daysLeft;
   const kind = isWorkDay(profile, plan.date) ? 'a work day' : 'a day off';
   const sub = plan.extraTodayLabel ? `${kind} + ${plan.extraTodayLabel}` : kind;
-  const tips = profile.region === 'IN' ? TIPS : TIPS.map((t, i) => (i === 1 ? ['Paid in an app? Open the receipt, tap ', 'Share → Pace', ", and I'll read it for you."] : t));
+  const tips = profile.region === 'IN' ? TIPS : TIPS.map((t, i) => (i === 1 ? ['Paid in an app? Open the receipt, tap ', 'Share → Daysure', ", and I'll read it for you."] : t));
 
   const go = () => {
     actions.completeOnboarding();

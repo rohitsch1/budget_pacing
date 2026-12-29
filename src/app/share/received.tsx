@@ -34,7 +34,7 @@ export default function ShareReceived() {
   if (!session || session.parsed.amount === null) {
     return (
       <Screen footer={<Button label="Back to today" onPress={goHome} />}>
-        <Header close title="Shared to Pace" onBack={goHome} />
+        <Header close title="Shared to Daysure" onBack={goHome} />
         <T v="body" color={C.inkMuted}>
           This receipt has already been handled.
         </T>
@@ -85,7 +85,7 @@ export default function ShareReceived() {
       cta = 'Pick what it was';
       break;
     default:
-      impact = 'Nothing changes. Pace forgets this screenshot.';
+      impact = 'Nothing changes. Daysure forgets this screenshot.';
       cta = 'Done';
   }
 
@@ -121,7 +121,7 @@ export default function ShareReceived() {
 
   return (
     <Screen scroll footer={<Button label={cta} disabled={!pick || needAmount || (pick === 'refund' && !refundOf && recent.length > 0)} onPress={done} />}>
-      <Header close title="Shared to Pace" onBack={goHome} />
+      <Header close title="Shared to Daysure" onBack={goHome} />
 
       <Animated.View entering={FadeInDown.duration(400)} style={{ backgroundColor: C.mintSoft, borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}>

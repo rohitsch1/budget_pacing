@@ -1,7 +1,7 @@
 /**
  * Export & backup (Settings): CSV of every entry, a JSON backup of the whole app state, and restore.
  * Files are written to the cache directory with expo-file-system (SDK 58 `File` / `Paths` API) and
- * handed to the system share sheet with expo-sharing. Nothing is uploaded by Pace itself.
+ * handed to the system share sheet with expo-sharing. Nothing is uploaded by Daysure itself.
  */
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
@@ -54,14 +54,14 @@ async function writeAndShare(name: string, content: string, mimeType: string, UT
 /** Write every entry to a CSV and open the share sheet. Returns how many entries were exported. */
 export async function exportCsv(): Promise<number> {
   const { entries } = getState();
-  await writeAndShare(`pace-spending-${todayISO()}.csv`, entriesToCsv(entries), 'text/csv', 'public.comma-separated-values-text', 'Export spending');
+  await writeAndShare(`daysure-spending-${todayISO()}.csv`, entriesToCsv(entries), 'text/csv', 'public.comma-separated-values-text', 'Export spending');
   return entries.length;
 }
 
 /** Write a JSON backup of the whole app state and open the share sheet. */
 export async function shareBackup(): Promise<void> {
   const data = { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), ...getState() };
-  await writeAndShare(`pace-backup-${todayISO()}.json`, JSON.stringify(data), 'application/json', 'public.json', 'Back up Pace data');
+  await writeAndShare(`daysure-backup-${todayISO()}.json`, JSON.stringify(data), 'application/json', 'public.json', 'Back up Daysure data');
 }
 
 export interface PickedBackup {
@@ -72,7 +72,7 @@ export interface PickedBackup {
   exportedAt: string | null;
 }
 
-/** Let the user pick a backup .json. Returns null if they cancel; throws if the file isn't a Pace backup. */
+/** Let the user pick a backup .json. Returns null if they cancel; throws if the file isn't a Daysure backup. */
 export async function pickBackup(): Promise<PickedBackup | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
   if (res.canceled || !res.assets?.length) return null;
@@ -81,11 +81,11 @@ export async function pickBackup(): Promise<PickedBackup | null> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('That file is not a Pace backup.');
+    throw new Error('That file is not a Daysure backup.');
   }
   const d = parsed as Record<string, unknown> | null;
   if (!d || typeof d !== 'object' || !d.profile || typeof d.profile !== 'object' || !Array.isArray(d.entries)) {
-    throw new Error('That file is not a Pace backup.');
+    throw new Error('That file is not a Daysure backup.');
   }
   if (typeof d.version === 'number' && d.version > BACKUP_VERSION) {
     throw new Error('This backup was made by a newer version of the app. Update the app, then restore it.');

@@ -78,7 +78,7 @@ export default function Activity() {
         const short = `${WEEKDAY_SHORT[day.getDay()]} ${day.getDate()}`;
         const title = d === today ? `Today · ${short}` : d === yesterday ? `Yesterday · ${short}` : prettyDate(d);
         let result: Section['result'] = null;
-        // Only days Pace was actually planning: on/after the 'where you stand' start, never the future.
+        // Only days Daysure was actually planning: on/after the 'where you stand' start, never the future.
         if (hasPlan && d <= today && (!startDate || d >= startDate)) {
           const p = dayPlan(profile, entries, d);
           result = p.left >= 0 ? { label: `${fmt(p.left, profile.currency)} left`, over: false } : { label: `${fmt(-p.left, profile.currency)} over`, over: true };
@@ -167,7 +167,7 @@ export default function Activity() {
           <View style={{ paddingVertical: 40, alignItems: 'center', gap: 6 }}>
             <T v="bodySemi">{filtered ? 'Nothing matches' : 'No spends yet'}</T>
             <T v="small" color={C.inkMuted} style={{ textAlign: 'center' }}>
-              {filtered ? 'Try another search or filter.' : 'Tap + to add one, or share a payment screenshot to Pace.'}
+              {filtered ? 'Try another search or filter.' : 'Tap + to add one, or share a payment screenshot to Daysure.'}
             </T>
           </View>
         }

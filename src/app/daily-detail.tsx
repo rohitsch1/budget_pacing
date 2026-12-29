@@ -156,7 +156,7 @@ export default function DailyDetail() {
         style={({ pressed }) => ({ backgroundColor: C.harbor, borderRadius: R.lg, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.85 : 1 })}>
         <Icon name="star" size={20} color={C.mint} />
         <T v="small" color={C.onDark} style={{ flex: 1, lineHeight: 19 }}>
-          Planning something big? Add a goal and Pace sets money aside each month.
+          Planning something big? Add a goal and Daysure sets money aside each month.
         </T>
         <Icon name="chevron" size={18} color={C.onDark} />
       </Pressable>

@@ -14,7 +14,7 @@ import { C, F } from '@/theme/tokens';
 
 const saveGoals = (goals: Goal[]) => actions.updateProfile({ goals });
 
-/** Goals & planned purchases: Pace sets aside goalMonthly(g) every month until each target date. */
+/** Goals & planned purchases: Daysure sets aside goalMonthly(g) every month until each target date. */
 export default function Goals() {
   const goals = useStore((s) => s.profile.goals ?? []);
   const cur = useStore((s) => s.profile.currency);
@@ -36,7 +36,7 @@ export default function Goals() {
         <T v="small" color={C.onDarkMuted}>
           {goals.length
             ? 'Kept out of your daily limit, like savings, so each goal is ready by its date.'
-            : 'Saving up for a phone, a trip or the holidays? Add it and Pace works out how much to put aside each month.'}
+            : 'Saving up for a phone, a trip or the holidays? Add it and Daysure works out how much to put aside each month.'}
         </T>
       </Card>
 
@@ -101,7 +101,7 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
           {`${fmt(g.saved, cur)} of ${fmt(g.amount, cur)}`}
         </T>
         <T v="small" color={done ? C.ok : late ? C.coralInk : C.inkMuted}>
-          {done ? 'Ready' : late ? `${fmt(per, cur)} still to go` : `Pace sets aside ${fmt(per, cur)} a month`}
+          {done ? 'Ready' : late ? `${fmt(per, cur)} still to go` : `Daysure sets aside ${fmt(per, cur)} a month`}
         </T>
       </View>
       {adding ? (
@@ -167,7 +167,7 @@ function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDon
         </T>
       ) : (
         <T v="small" color={C.inkMuted}>
-          {goalMonthly(preview, today) > 0 ? `Pace will set aside ${fmt(goalMonthly(preview, today), cur)} a month for this.` : 'Already fully saved.'}
+          {goalMonthly(preview, today) > 0 ? `Daysure will set aside ${fmt(goalMonthly(preview, today), cur)} a month for this.` : 'Already fully saved.'}
         </T>
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>

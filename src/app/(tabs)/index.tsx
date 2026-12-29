@@ -106,7 +106,7 @@ export default function Today() {
         <Card>
           <T v="bodySemi">Your plan is empty</T>
           <T v="small" color={C.inkMuted}>
-            Add your income and bills so Pace can work out what you can spend each day.
+            Add your income and bills so Daysure can work out what you can spend each day.
           </T>
           <LinkText label="Add income" onPress={() => router.push(editRoute('income'))} />
         </Card>
@@ -214,7 +214,7 @@ export default function Today() {
             }}>
             <T v="bodySemi">Add payments from any app</T>
             <T v="caption" color={C.inkMuted}>
-              Share the payment screen to Pace. Two taps, no typing.
+              Share the payment screen to Daysure. Two taps, no typing.
             </T>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} onPress={() => actions.markShareHowToSeen()}>

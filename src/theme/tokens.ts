@@ -1,4 +1,4 @@
-// Pace design tokens — mirror the approved design canvas (Design system board).
+// Daysure design tokens — mirror the approved design canvas (Design system board).
 export const C = {
   harbor: '#0E3C47', // primary ink / dark surfaces
   harborMid: '#155060',

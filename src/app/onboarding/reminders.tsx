@@ -44,7 +44,7 @@ export default function Reminders() {
       setBusy(false);
     }
     if (denied && flow.isEdit) {
-      Alert.alert('Notifications are off', 'Allow notifications for Pace in your phone settings, then turn reminders on again.');
+      Alert.alert('Notifications are off', 'Allow notifications for Daysure in your phone settings, then turn reminders on again.');
     }
     flow.go();
   };
