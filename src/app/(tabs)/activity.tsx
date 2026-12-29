@@ -10,7 +10,7 @@ import type { Entry } from '@/domain/types';
 import { EntryRow, PendingBanner } from '@/features/core/components';
 import { entryTitle, isMoneyIn, planTotalsEmpty } from '@/features/core/helpers';
 import { useStore } from '@/store';
-import { C, F, R } from '@/theme/tokens';
+import { C, F, R, catStyle } from '@/theme/tokens';
 
 interface Section {
   date: ISODate;
@@ -125,7 +125,7 @@ export default function Activity() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
               <Chip label="Any category" selected={cat === null} onPress={() => setCat(null)} />
               {categories.map((c) => (
-                <Chip key={c} label={c} selected={cat === c} onPress={() => setCat(cat === c ? null : c)} />
+                <Chip key={c} icon={catStyle(c).icon} label={c} selected={cat === c} onPress={() => setCat(cat === c ? null : c)} />
               ))}
             </ScrollView>
             <PendingBanner />
@@ -148,18 +148,18 @@ export default function Activity() {
             <View
               style={{
                 backgroundColor: C.white,
-                borderColor: C.line,
+                borderColor: C.lineSoft,
                 borderLeftWidth: 1,
                 borderRightWidth: 1,
                 borderTopWidth: first ? 1 : 0,
                 borderBottomWidth: last ? 1 : 0,
-                borderTopLeftRadius: first ? R.md : 0,
-                borderTopRightRadius: first ? R.md : 0,
-                borderBottomLeftRadius: last ? R.md : 0,
-                borderBottomRightRadius: last ? R.md : 0,
-                paddingHorizontal: 14,
+                borderTopLeftRadius: first ? R.lg : 0,
+                borderTopRightRadius: first ? R.lg : 0,
+                borderBottomLeftRadius: last ? R.lg : 0,
+                borderBottomRightRadius: last ? R.lg : 0,
+                paddingHorizontal: 16,
               }}>
-              <EntryRow entry={item} withCategory={false} last={last} compact />
+              <EntryRow entry={item} withCategory={false} last={last} />
             </View>
           );
         }}

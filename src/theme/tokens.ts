@@ -34,15 +34,15 @@ export const C = {
 } as const;
 
 // Category tints used in lists (bg / fg pairs)
-export const CAT: Record<string, { bg: string; fg: string; i: string }> = {
-  Food: { bg: '#FCE9DA', fg: '#9A4512', i: 'FD' },
-  Transport: { bg: '#E1E9FB', fg: '#2148A8', i: 'TR' },
-  Groceries: { bg: '#E3F3EA', fg: '#1F7A4D', i: 'GR' },
-  Shopping: { bg: '#EEF0D6', fg: '#5A6118', i: 'SH' },
-  Fun: { bg: '#F8E1EB', fg: '#8E2752', i: 'FN' },
-  Health: { bg: '#E6F1F2', fg: '#0F6577', i: 'HL' },
-  Bills: { bg: '#FFF1D6', fg: '#8A5100', i: 'BL' },
-  Other: { bg: '#EFEBE3', fg: '#4D5F63', i: 'OT' },
+export const CAT: Record<string, { bg: string; fg: string; icon: string }> = {
+  Food: { bg: '#FCE9DA', fg: '#9A4512', icon: 'food' },
+  Transport: { bg: '#E1E9FB', fg: '#2148A8', icon: 'car' },
+  Groceries: { bg: '#E3F3EA', fg: '#1F7A4D', icon: 'basket' },
+  Shopping: { bg: '#EEF0D6', fg: '#5A6118', icon: 'bag' },
+  Fun: { bg: '#F8E1EB', fg: '#8E2752', icon: 'ticket' },
+  Health: { bg: '#E6F1F2', fg: '#0F6577', icon: 'heart' },
+  Bills: { bg: '#FFF1D6', fg: '#8A5100', icon: 'receipt' },
+  Other: { bg: '#EFEBE3', fg: '#4D5F63', icon: 'tag' },
 };
 export const CATEGORIES = ['Food', 'Transport', 'Groceries', 'Shopping', 'Fun', 'Health', 'Other'] as const;
 
@@ -60,19 +60,31 @@ export const F = {
 export const R = { sm: 10, md: 16, lg: 20, xl: 28, pill: 999 } as const;
 export const S = { gutter: 20 } as const;
 
-/** Colours + initials for any category, including user-made ones and 'Income'. */
+/** Colours + icon for any category, including user-made ones and 'Income'. */
 const EXTRA_CAT = [
   { bg: '#E7E4F6', fg: '#4B3F99' },
   { bg: '#DFF0F7', fg: '#13627F' },
   { bg: '#F7E6DC', fg: '#8A3F12' },
   { bg: '#E4EEDB', fg: '#3F6420' },
 ];
-export function catStyle(name: string): { bg: string; fg: string; i: string } {
-  const known = (CAT as Record<string, { bg: string; fg: string; i: string }>)[name];
+/** People's own categories get a fitting icon when the name gives it away. */
+const ICON_WORDS: [RegExp, string][] = [
+  [/\b(pets?|dogs?|cats?|vet)\b/i, 'paw'],
+  [/\b(gifts?|presents?|donations?|charity)\b/i, 'gift'],
+  [/\b(travel|trips?|flights?|holidays?|vacations?)\b/i, 'plane'],
+  [/\b(kids?|child(ren)?|school|books?|classes|courses?|education)\b/i, 'book'],
+  [/\b(home|house|rent|furniture|garden)\b/i, 'home'],
+  [/\b(coffee|tea|cafe|café|snacks?)\b/i, 'coffee'],
+];
+export function catStyle(name: string): { bg: string; fg: string; icon: string } {
+  const known = (CAT as Record<string, { bg: string; fg: string; icon: string }>)[name];
   if (known) return known;
-  if (name === 'Income') return { bg: '#DDF3EC', fg: '#0B6B4F', i: '+' };
+  if (name === 'Income') return { bg: '#DDF3EC', fg: '#0B6B4F', icon: 'income' };
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const c = EXTRA_CAT[h % EXTRA_CAT.length];
-  return { ...c, i: (name.trim().slice(0, 2) || '?').toUpperCase() };
+  return { ...c, icon: ICON_WORDS.find(([re]) => re.test(name))?.[1] ?? 'tag' };
 }
+
+/** Soft lift for white cards on the paper background. */
+export const SHADOW = '0px 1px 2px rgba(14, 60, 71, 0.04), 0px 8px 24px rgba(14, 60, 71, 0.05)';

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { FillBar, GrowBar } from '@/components/motion';
 import { Card, Chip, Screen, T } from '@/components/ui';
-import { dayPlan, parseISODate } from '@/domain/budget';
+import { dayMonth, dayPlan, parseISODate, WEEKDAY_SHORT } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
-import { chartColor, cycleLabel, cyclesWithEntries } from '@/features/core/helpers';
+import { cycleLabel, cyclesWithEntries } from '@/features/core/helpers';
+import { CatBadge } from '@/features/core/components';
 import { buildInsights, type Insight } from '@/features/core/insights';
 import { useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
@@ -63,13 +65,13 @@ export default function Insights() {
         </Card>
       ) : (
         <>
-          {data.cards.map((c, i) => (
-            <InsightCard key={`${cycle.start}-${c.id}`} insight={c} dark={i === 0} index={i} />
-          ))}
-
-          {data.weeks.length > 1 ? <WeekChart weeks={data.weeks} cur={cur} /> : null}
+          {data.cards[0] ? <InsightCard key={`${cycle.start}-${data.cards[0].id}`} insight={data.cards[0]} dark index={0} /> : null}
           <DailyChart daily={data.daily} cur={cur} />
           <CategoryChart data={data} cur={cur} />
+          {data.weeks.length > 1 ? <WeekChart weeks={data.weeks} cur={cur} /> : null}
+          {data.cards.slice(1).map((c, i) => (
+            <InsightCard key={`${cycle.start}-${c.id}`} insight={c} dark={false} index={i + 1} />
+          ))}
         </>
       )}
     </Screen>
@@ -114,17 +116,17 @@ function Legend({ items }: { items: { label: string; color: string; line?: boole
 }
 
 function WeekChart({ weeks, cur }: { weeks: ReturnType<typeof buildInsights>['weeks']; cur: Cur }) {
-  const H = 100;
+  const H = 120;
   const max = Math.max(1, ...weeks.map((w) => Math.max(w.spent, w.plan)));
   const label = weeks.map((w) => `${w.label}: ${w.state === 'future' ? `not started, ${fmt(w.plan, cur)} planned` : `${fmt(w.spent, cur)} of ${fmt(w.plan, cur)} planned`}`).join('; ');
   return (
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T v="bodySemi">Week by week</T>
-        <Legend items={[{ label: 'Spent', color: C.harbor }, { label: 'Plan', color: C.link, line: true }]} />
+        <Legend items={[{ label: 'Spent', color: C.harbor }, { label: 'Over', color: C.coral }, { label: 'Plan', color: C.link, line: true }]} />
       </View>
       <View accessible accessibilityRole="image" accessibilityLabel={`Spending per week against plan. ${label}`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 18, height: H + 20, paddingHorizontal: 6 }}>
-        {weeks.map((w) => (
+        {weeks.map((w, i) => (
           <View key={w.label} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
             <T v="caption" color={w.state === 'future' ? C.inkMuted : C.ink} style={{ fontSize: 11, fontFamily: F.bodySemi }}>
               {w.state === 'future' ? '—' : fmt(w.spent, cur)}
@@ -133,16 +135,12 @@ function WeekChart({ weeks, cur }: { weeks: ReturnType<typeof buildInsights>['we
               {w.state === 'future' ? (
                 <View style={{ width: '100%', height: 2, backgroundColor: C.line }} />
               ) : (
-                <View
-                  style={{
-                    width: '100%',
-                    height: Math.max(4, (Math.max(0, w.spent) / max) * H),
-                    borderTopLeftRadius: 8,
-                    borderTopRightRadius: 8,
-                    borderBottomLeftRadius: 4,
-                    borderBottomRightRadius: 4,
-                    backgroundColor: w.state === 'current' ? '#9FB3B7' : C.harbor,
-                  }}
+                <GrowBar
+                  height={Math.max(4, (Math.max(0, w.spent) / max) * H)}
+                  color={w.spent > w.plan && w.plan > 0 ? C.coral : w.state === 'current' ? C.harborSoft : C.harbor}
+                  delay={i * 60}
+                  radius={5}
+                  style={{ maxWidth: 40, alignSelf: 'center' }}
                 />
               )}
               {w.plan > 0 ? (
@@ -164,41 +162,53 @@ function WeekChart({ weeks, cur }: { weeks: ReturnType<typeof buildInsights>['we
 }
 
 function DailyChart({ daily, cur }: { daily: ReturnType<typeof buildInsights>['daily']; cur: Cur }) {
+  const [picked, setPicked] = useState<string | null>(null);
   if (!daily.length) return null;
-  const H = 90;
+  const H = 120;
   const max = Math.max(1, ...daily.map((d) => Math.max(d.spent, d.limit)));
-  const overDays = daily.filter((d) => d.spent > d.limit).length;
+  const sel = daily.find((d) => d.date === picked) ?? daily[daily.length - 1];
+  const selDay = parseISODate(sel.date);
+  const gap = sel.limit - sel.spent;
   return (
-    <Card style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Card style={{ gap: 14 }}>
+      <View style={{ gap: 8 }}>
         <T v="bodySemi">Daily spend vs limit</T>
-        <Legend items={[{ label: 'Within', color: C.mint }, { label: 'Over', color: C.coral }, { label: 'Limit', color: C.harbor, line: true }]} />
+        <Legend items={[{ label: 'Within', color: C.success }, { label: 'Over', color: C.coral }, { label: 'Limit', color: C.harbor, line: true }]} />
       </View>
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={`Last ${daily.length} days: over the limit on ${overDays} ${overDays === 1 ? 'day' : 'days'}`}
-        style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: H }}>
-        {daily.map((d) => (
-          <View key={d.date} style={{ flex: 1, maxWidth: 32, height: H, justifyContent: 'flex-end' }}>
-            <View style={{ position: 'absolute', left: 0, right: 0, bottom: (d.limit / max) * H, height: 2, backgroundColor: C.harbor }} />
-            <View
-              style={{
-                height: Math.max(2, (d.spent / max) * H),
-                borderTopLeftRadius: 4,
-                borderTopRightRadius: 4,
-                backgroundColor: d.spent > d.limit ? C.coral : C.mint,
-              }}
-            />
-          </View>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 4 }}>
-        {daily.map((d, i) => (
-          <T key={d.date} v="caption" color={C.inkMuted} style={{ flex: 1, maxWidth: 32, textAlign: 'center', fontSize: 10 }}>
-            {i % 2 === (daily.length - 1) % 2 ? parseISODate(d.date).getDate() : ''}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
+        <View style={{ gap: 2 }}>
+          <T v="caption" color={C.inkMuted}>{`${WEEKDAY_SHORT[selDay.getDay()]}, ${dayMonth(selDay)}`}</T>
+          <T v="h2">
+            {fmt(sel.spent, cur)}{' '}
+            <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodyMed }}>{`of ${fmt(sel.limit, cur)}`}</T>
           </T>
-        ))}
+        </View>
+        <T v="small" color={gap < 0 ? C.coralInk : C.ok} style={{ fontFamily: F.bodySemi, paddingBottom: 3 }}>
+          {gap < 0 ? `${fmt(-gap, cur)} over` : `${fmt(gap, cur)} under`}
+        </T>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {daily.map((d, i) => {
+          const on = d.date === sel.date;
+          const day = parseISODate(d.date);
+          return (
+            <Pressable
+              key={d.date}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${WEEKDAY_SHORT[day.getDay()]} ${dayMonth(day)}: ${fmt(d.spent, cur)} of ${fmt(d.limit, cur)}`}
+              onPress={() => setPicked(d.date)}
+              style={{ flex: 1, maxWidth: 44, alignItems: 'center', gap: 6, paddingTop: 6, paddingBottom: 4, borderRadius: 10, backgroundColor: on ? C.paper : 'transparent' }}>
+              <View style={{ width: '100%', height: H, alignItems: 'center', justifyContent: 'flex-end' }}>
+                <GrowBar height={d.spent > 0 ? Math.max(4, (d.spent / max) * H) : 2} color={d.spent > d.limit ? C.coral : d.spent > 0 ? C.success : C.chipLine} delay={i * 25} radius={4} style={{ width: 12 }} />
+                <View style={{ position: 'absolute', left: 1, right: 1, bottom: (d.limit / max) * H - 1, height: 2, borderRadius: 1, backgroundColor: C.harbor }} />
+              </View>
+              <T v="caption" color={on ? C.ink : C.inkMuted} style={{ fontSize: 11, fontFamily: on ? F.bodyBold : F.body }}>
+                {day.getDate()}
+              </T>
+            </Pressable>
+          );
+        })}
       </View>
     </Card>
   );
@@ -208,29 +218,31 @@ function CategoryChart({ data, cur }: { data: ReturnType<typeof buildInsights>; 
   const { categories, netTotal, unlinkedRefunds, outsideLimit, outsideCount } = data;
   if (!categories.length && !outsideLimit) return null;
   return (
-    <Card style={{ gap: 10 }}>
+    <Card style={{ gap: 14 }}>
       {categories.length ? (
         <>
-          <T v="bodySemi">{`Where it went · ${fmt(netTotal, cur)}`}</T>
-          <View
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={`Category split: ${categories.map((c) => `${c.name} ${Math.round(c.pct * 100)}%`).join(', ')}`}
-            style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 }}>
-            {categories.map((c) => (
-              <View key={c.name} style={{ flex: Math.max(0.01, c.pct), backgroundColor: chartColor(c.name) }} />
-            ))}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <T v="bodySemi">Where it went</T>
+            <T v="h3" style={{ fontFamily: F.display }}>
+              {fmt(netTotal, cur)}
+            </T>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 6, columnGap: 14 }}>
-            {categories.map((c) => (
-              <View key={c.name} style={{ width: '46%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: chartColor(c.name) }} />
-                <T v="small" style={{ flex: 1 }} numberOfLines={1}>
-                  {c.name}
-                </T>
-                <T v="small" style={{ fontFamily: F.bodyBold }}>
-                  {`${Math.round(c.pct * 100)}%`}
-                </T>
+          <View style={{ gap: 14 }}>
+            {categories.map((c, i) => (
+              <View key={c.name} accessible accessibilityLabel={`${c.name}: ${fmt(c.amount, cur)}, ${Math.round(c.pct * 100)}%`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <CatBadge category={c.name} size={36} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                    <T v="small" style={{ flex: 1, fontSize: 14, fontFamily: F.bodySemi }} numberOfLines={1}>
+                      {c.name}
+                    </T>
+                    <T v="caption" color={C.inkMuted}>{`${Math.round(c.pct * 100)}%`}</T>
+                    <T v="small" style={{ fontSize: 14, fontFamily: F.bodySemi, fontVariant: ['tabular-nums'] }}>
+                      {fmt(c.amount, cur)}
+                    </T>
+                  </View>
+                  <FillBar value={c.pct} color={C.harbor} delay={i * 50} />
+                </View>
               </View>
             ))}
           </View>

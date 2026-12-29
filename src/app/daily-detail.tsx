@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Card, Header, Icon, Screen, T } from '@/components/ui';
-import { addDays, dayPlan, isWorkDay, parseISODate, planTotals, projectedLimits, WEEKDAY_LONG } from '@/domain/budget';
+import { addDays, dayPlan, isWorkDay, parseISODate, planTotals, projectedLimits, WEEKDAY_LONG, dateRange } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import { Row } from '@/features/core/components';
@@ -28,9 +28,7 @@ export default function DailyDetail() {
       ? 'Spent before today'
       : from === yesterday
         ? `Spent ${shortDay(from)}`
-        : parseISODate(from).getMonth() === parseISODate(yesterday).getMonth()
-          ? `Spent ${parseISODate(from).getDate()}–${shortDay(yesterday)}`
-          : `Spent ${shortDay(from)} – ${shortDay(yesterday)}`;
+        : `Spent ${dateRange(from, yesterday)}`;
 
   // Extras reserved (today + upcoming)
   const extraDates = [...(plan.extraToday ? [plan.date] : []), ...plan.upcomingExtras.map((x) => x.date)];

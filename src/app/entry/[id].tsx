@@ -40,7 +40,7 @@ export default function EntryDetail() {
 }
 
 function Editor({ entry }: { entry: Entry }) {
-  const [amount, setAmount] = useState(String(entry.amount));
+  const [amount, setAmount] = useState(Number.isInteger(entry.amount) ? String(entry.amount) : entry.amount.toFixed(2));
   const [category, setCategory] = useState(entry.category);
   const [payee, setPayee] = useState(entry.payee ?? '');
   const [note, setNote] = useState(entry.note ?? '');
@@ -144,7 +144,7 @@ function Editor({ entry }: { entry: Entry }) {
               onChangeText={(t) => setAmount(cleanDecimal(t))}
               keyboardType="decimal-pad"
               selectTextOnFocus
-              style={{ fontFamily: F.display, fontSize: 46, color: C.ink, width: Math.min(270, Math.max(80, amount.length * 30 + 16)), paddingVertical: 0 }}
+              style={{ fontFamily: F.display, fontSize: 46, color: C.ink, width: Math.min(270, Math.max(80, amount.length * 27 + 8)), paddingVertical: 0 }}
             />
           </View>
           {kind === 'refund' && entry.refundOf ? (

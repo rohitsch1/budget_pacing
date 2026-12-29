@@ -3,14 +3,15 @@ import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Button, Card, Icon, Pill, Ring, Screen, T } from '@/components/ui';
+import { Button, Card, Icon, Pill, Screen, T } from '@/components/ui';
+import { CountUp, DayArc, FillBar } from '@/components/motion';
 import { dayMonth, dayPlan, isWorkDay, nextPayday, parseISODate, prettyDate, WEEKDAY_LONG, WEEKDAY_SHORT } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
-import { DateTile, EntryRow, LinkText, PendingBanner } from '@/features/core/components';
+import { DateTile, EntryRow, LinkText, ListCard, PendingBanner } from '@/features/core/components';
 import { billsInCycle, cycleSummary, editRoute, entriesOn, greeting, lowMoney, overPlan, planTotalsEmpty } from '@/features/core/helpers';
 import { actions, useStore } from '@/store';
-import { C, F, R } from '@/theme/tokens';
+import { C, F, R, SHADOW } from '@/theme/tokens';
 
 const STATUS = {
   ok: { label: 'On track', bg: C.okSoft, fg: C.ok },
@@ -71,28 +72,22 @@ export default function Today() {
           accessibilityRole="button"
           accessibilityLabel={`${over ? 'Over today by' : 'Left today'} ${fmt(Math.abs(plan.left), cur)}. Today's limit ${fmt(plan.limit, cur)}. See how it works`}
           onPress={() => router.push('/daily-detail')}
-          style={({ pressed }) => ({ backgroundColor: C.harbor, borderRadius: R.xl, padding: 20, gap: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-            <Ring
-              size={120}
-              stroke={12}
-              value={over ? (plan.limit > 0 ? -plan.left / plan.limit : 1) : usedPct / 100}
-              color={over ? C.coral : C.mint}
-              track={over ? C.mint : C.harborLine}>
-              <T v="h3" color={C.onDark} style={{ fontFamily: F.display, fontSize: 18 }}>
-                {usedPct}%
-              </T>
-            </Ring>
-            <View style={{ flex: 1, gap: 4 }}>
-              <T v="label" color={C.onDarkMuted} style={{ letterSpacing: 0.8, fontFamily: F.bodySemi }}>
-                {over ? 'OVER TODAY BY' : 'LEFT TODAY'}
-              </T>
-              <T v="number" color={over ? C.coral : C.onDark} style={{ fontSize: 40, lineHeight: 44 }} adjustsFontSizeToFit numberOfLines={1}>
-                {fmt(Math.abs(plan.left), cur)}
-              </T>
-              <Pill label={st.label} bg={st.bg} fg={st.fg} style={{ marginTop: 6 }} />
-            </View>
-          </View>
+          style={({ pressed }) => ({ backgroundColor: C.harbor, borderRadius: R.xl, padding: 20, gap: 14, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+          <DayArc value={usedPct / 100} over={over}>
+            <T v="label" color={C.onDarkMuted} style={{ letterSpacing: 0.8, fontFamily: F.bodySemi }}>
+              {over ? 'OVER TODAY BY' : 'LEFT TODAY'}
+            </T>
+            <CountUp
+              value={Math.abs(plan.left)}
+              format={(n) => fmt(n, cur)}
+              v="display"
+              color={over ? C.coral : C.onDark}
+              style={{ textAlign: 'center' }}
+              adjustsFontSizeToFit
+              numberOfLines={1}
+            />
+          </DayArc>
+          <Pill label={st.label} bg={st.bg} fg={st.fg} style={{ alignSelf: 'center' }} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <HeroStat label="Today's limit" value={fmt(plan.limit, cur)} />
             <HeroStat label={over ? 'Spent' : 'Spent so far'} value={fmt(plan.spentToday, cur)} />
@@ -165,29 +160,32 @@ export default function Today() {
           <T v="h2">
             {fmt(cycle.left, cur)}{' '}
             <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodyMed }}>
-              {`left${cycle.left > plan.flexibleTotal ? '' : ` of ${fmt(plan.flexibleTotal, cur)}`} · ${plan.daysLeft - 1} ${plan.daysLeft === 2 ? 'day' : 'days'} after today`}
+              {`left${cycle.left > plan.flexibleTotal ? '' : ` of ${fmt(plan.flexibleTotal, cur)}`}`}
             </T>
           </T>
-          <ThinBar value={cycle.fraction} />
+          <FillBar value={cycle.fraction} color={C.ink} />
+          <T v="caption" color={C.inkMuted}>
+            {`${plan.daysLeft - 1} ${plan.daysLeft === 2 ? 'day' : 'days'} after today`}
+          </T>
         </Card>
       ) : (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Card style={{ flex: 3, padding: 14 }}>
+          <Card style={{ flex: 3, padding: 16 }}>
             <T v="caption" color={C.inkMuted} style={{ fontFamily: F.bodySemi }}>
               This cycle
             </T>
-            <T v="h2">
-              {fmt(cycle.left, cur)}{' '}
-              <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodyMed }}>
-                {cycle.left > plan.flexibleTotal ? 'left to spend' : `left of ${fmt(plan.flexibleTotal, cur)}`}
-              </T>
+            <T v="h2" adjustsFontSizeToFit numberOfLines={1}>
+              {fmt(cycle.left, cur)}
             </T>
-            <ThinBar value={cycle.fraction} />
+            <T v="caption" color={C.inkMuted}>
+              {cycle.left > plan.flexibleTotal ? 'left to spend' : `left of ${fmt(plan.flexibleTotal, cur)}`}
+            </T>
+            <FillBar value={cycle.fraction} color={C.ink} />
             <T v="caption" color={C.inkMuted}>
               {`Day ${cycle.dayIndex} of ${plan.cycle.days} · ${Math.max(0, Math.round(cycle.fraction * 100))}% spent`}
             </T>
           </Card>
-          <Card style={{ flex: 2, padding: 14 }}>
+          <Card style={{ flex: 2, padding: 16 }}>
             <T v="caption" color={C.inkMuted} style={{ fontFamily: F.bodySemi }}>
               Payday in
             </T>
@@ -231,9 +229,10 @@ export default function Today() {
           style={({ pressed }) => ({
             backgroundColor: C.white,
             borderWidth: 1,
-            borderColor: C.line,
+            borderColor: C.lineSoft,
+            boxShadow: SHADOW,
             borderRadius: R.lg,
-            padding: 14,
+            padding: 16,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
@@ -261,7 +260,11 @@ export default function Today() {
             <LinkText label="See all" onPress={() => router.push('/activity')} />
           </View>
           {todays.length ? (
-            todays.slice(0, 6).map((e, i, a) => <EntryRow key={e.id} entry={e} last={i === a.length - 1} />)
+            <ListCard>
+              {todays.slice(0, 6).map((e, i, a) => (
+                <EntryRow key={e.id} entry={e} last={i === a.length - 1} />
+              ))}
+            </ListCard>
           ) : (
             <T v="small" color={C.inkMuted} style={{ paddingVertical: 12 }}>
               Nothing logged today yet. Tap + to add a spend.
@@ -299,15 +302,6 @@ function NewLimit({ label, now, was, cur }: { label: string; now: number; was: n
           </T>
         ) : null}
       </T>
-    </View>
-  );
-}
-
-function ThinBar({ value }: { value: number }) {
-  const v = Math.max(0, Math.min(1, value));
-  return (
-    <View style={{ height: 6, borderRadius: 3, backgroundColor: '#EDE9E0', overflow: 'hidden' }}>
-      <View style={{ width: `${v * 100}%`, height: '100%', backgroundColor: C.ink }} />
     </View>
   );
 }

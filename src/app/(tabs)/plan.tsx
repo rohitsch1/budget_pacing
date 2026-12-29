@@ -135,7 +135,7 @@ function Bills() {
       <ListCard>
         {upcoming.length ? (
           upcoming.map((b, i) => (
-            <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: i === upcoming.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
+            <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: i === upcoming.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
               <DateTile date={b.date} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="bodySemi">{b.name}</T>
@@ -158,7 +158,7 @@ function Bills() {
           <SectionLabel>ALREADY DUE THIS CYCLE</SectionLabel>
           <ListCard>
             {passed.map((b, i) => (
-              <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderBottomWidth: i === passed.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
+              <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: i === passed.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
                 <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: C.okSoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="check" size={20} color={C.ok} />
                 </View>
@@ -445,7 +445,7 @@ function MoneyOwed() {
         <SectionLabel>{title}</SectionLabel>
         <ListCard>
           {xs.map((d, i) => (
-            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderBottomWidth: i === xs.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
+            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: i === xs.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="bodySemi">{d.label}</T>
                 <T v="caption" color={color} style={{ fontFamily: F.bodySemi }}>

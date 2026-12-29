@@ -41,26 +41,9 @@ export function editRoute(step: OnboardingEditStep) {
   return { pathname: `/onboarding/${step}` as const, params: { edit: '1' } };
 }
 
-/** Colours + initials for any category (built-in, custom or 'Income'). */
+/** Colours + icon for any category (built-in, custom or 'Income'). */
 export function catStyle(category: string) {
   return tokenCatStyle(category);
-}
-
-/** Category tints for charts (stronger than list tints). */
-export const CAT_CHART: Record<string, string> = {
-  Food: '#E07A2E',
-  Transport: '#2F62D8',
-  Fun: '#C9457A',
-  Shopping: '#8F9A2C',
-  Groceries: '#1C9C8C',
-  Health: '#0F6577',
-  Bills: '#8A5100',
-  Other: '#6C7C80',
-};
-
-/** Chart colour for any category; custom categories get their catStyle colour. */
-export function chartColor(category: string): string {
-  return CAT_CHART[category] ?? tokenCatStyle(category).fg;
 }
 
 export function ordinal(n: number): string {

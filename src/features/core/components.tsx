@@ -8,23 +8,21 @@ import { WEEKDAY_SHORT, parseISODate, type ISODate } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import type { Entry } from '@/domain/types';
 import { useStore } from '@/store';
-import { C, catStyle, F, R } from '@/theme/tokens';
+import { C, catStyle, F, R, SHADOW } from '@/theme/tokens';
 
 import { entryMeta, entryTitle, isMoneyIn } from './helpers';
 
 export function CatBadge({ category, size = 38 }: { category: string; size?: number }) {
   const c = catStyle(category);
   return (
-    <View style={{ width: size, height: size, borderRadius: size > 36 ? 12 : 10, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
-      <T v="caption" color={c.fg} style={{ fontFamily: F.bodyBold, fontSize: size > 36 ? 12 : 11 }}>
-        {c.i}
-      </T>
+    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={c.icon} color={c.fg} size={Math.round(size * 0.5)} />
     </View>
   );
 }
 
 /** One spend / refund row. Tapping opens the entry detail. */
-export function EntryRow({ entry, withCategory = true, last = false, compact = false }: { entry: Entry; withCategory?: boolean; last?: boolean; compact?: boolean }) {
+export function EntryRow({ entry, withCategory = true, last = false }: { entry: Entry; withCategory?: boolean; last?: boolean }) {
   const inMoney = isMoneyIn(entry);
   const badgeCat = inMoney ? 'Income' : entry.category;
   const amount = fmt(entry.amount, entry.currency);
@@ -43,14 +41,14 @@ export function EntryRow({ entry, withCategory = true, last = false, compact = f
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        minHeight: 54,
+        minHeight: 64,
         borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: compact ? C.lineSoft : C.line,
+        borderBottomColor: C.lineSoft,
         opacity: pressed ? 0.6 : 1,
       })}>
-      <CatBadge category={badgeCat} size={compact ? 36 : 38} />
-      <View style={{ flex: 1, gap: 1, paddingVertical: 6 }}>
-        <T v="bodySemi" style={{ fontSize: compact ? 14 : 15 }} numberOfLines={1}>
+      <CatBadge category={badgeCat} size={40} />
+      <View style={{ flex: 1, gap: 2, paddingVertical: 10 }}>
+        <T v="bodySemi" numberOfLines={1}>
           {entryTitle(entry)}
         </T>
         <T v="caption" color={C.inkMuted} numberOfLines={1}>
@@ -64,7 +62,7 @@ export function EntryRow({ entry, withCategory = true, last = false, compact = f
           </View>
         )}
       </View>
-      <T v="h3" color={inMoney ? C.ok : C.ink} style={{ fontFamily: F.display, fontSize: compact ? 15 : 16 }}>
+      <T v="h3" color={inMoney ? C.ok : C.ink} style={{ fontFamily: F.display, fontSize: 16 }}>
         {inMoney ? '+' : '−'}
         {amount}
       </T>
@@ -112,7 +110,7 @@ export function LinkText({ label, onPress, icon }: { label: string; onPress: () 
 /** White rounded list container (rows inside get their own separators). */
 export function ListCard({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return (
-    <View style={[{ backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: R.lg, paddingHorizontal: 16, paddingVertical: 2 }, style]}>
+    <View style={[{ backgroundColor: C.white, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.lg, paddingHorizontal: 16, paddingVertical: 4, boxShadow: SHADOW }, style]}>
       {children}
     </View>
   );
@@ -161,7 +159,7 @@ export function Row({ label, sub, value, onPress, strong = false, last = false, 
   const body = (
     <>
       <View style={{ flex: 1, gap: 2, paddingVertical: 8 }}>
-        <T v="small" style={{ fontSize: 14, fontFamily: strong ? F.bodySemi : F.body }}>
+        <T v="small" style={{ fontSize: 15, lineHeight: 21, fontFamily: strong ? F.bodySemi : F.bodyMed }}>
           {label}
         </T>
         {sub ? (
@@ -179,7 +177,7 @@ export function Row({ label, sub, value, onPress, strong = false, last = false, 
       {onPress ? <Icon name="chevron" size={18} color={C.inkFaint} /> : null}
     </>
   );
-  const style: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.lineSoft };
+  const style: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.lineSoft };
   if (!onPress) return <View style={style}>{body}</View>;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}>

@@ -11,7 +11,7 @@ import { fmt, SYMBOL } from '@/domain/money';
 import type { CurrencyCode } from '@/domain/types';
 import { loanWords } from '@/domain/words';
 import { actions, getState, useStore } from '@/store';
-import { C, F, R } from '@/theme/tokens';
+import { C, F, R, catStyle } from '@/theme/tokens';
 
 /** "Today, 11:40" · "Yesterday, 20:05" · "Fri 13 Nov, 09:12" */
 export function whenLabel(at: string | null | undefined, opts: { time?: boolean } = {}): string {
@@ -133,7 +133,7 @@ export function CategoryPicker({ value, onChange, extra = [], small = false }: {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: small ? 6 : 8 }}>
       {cats.map((c) => (
-        <Chip key={c} label={c} selected={c === value} onPress={() => onChange(c)} style={small ? { height: h } : undefined} />
+        <Chip key={c} icon={catStyle(c).icon} label={c} selected={c === value} onPress={() => onChange(c)} style={small ? { height: h } : undefined} />
       ))}
       {adding ? (
         <TextInput

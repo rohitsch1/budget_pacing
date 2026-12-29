@@ -169,7 +169,7 @@ export default function Settings() {
         <Row
           label="Free during early access"
           sub="Every feature is unlocked while Daysure is in early access"
-          right={<Pill label="ACTIVE" bg={C.okSoft} fg={C.ok} />}
+          right={<Pill label="Active" bg={C.okSoft} fg={C.ok} style={{ alignSelf: 'center' }} />}
           onPress={() => router.push('/paywall')}
           last
         />
@@ -178,7 +178,7 @@ export default function Settings() {
       <SectionLabel>REGION</SectionLabel>
       <ListCard>
         <Row
-          label="Country & currency"
+          label="Country"
           value={`${profile.country} · ${profile.currency} ${SYMBOL[profile.currency].trim()}`}
           onPress={() => router.push({ pathname: '/onboarding/country', params: { edit: '1' } })}
           last
