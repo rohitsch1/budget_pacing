@@ -88,7 +88,6 @@ export interface Profile {
   /** date (yyyy-mm-dd) the user acknowledged an overspend on Today */
   overAckDate?: string | null;
   reminders: { morning: boolean; morningAt: string; evening: boolean; eveningAt: string; quietWeekends: boolean };
-  plus: boolean; // Daysure Plus — free for everyone during early access (no billing yet)
 }
 
 export type EntryKind = 'expense' | 'refund' | 'payback' | 'income';

@@ -15,6 +15,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { shareBackup } from '@/features/backup';
+import { startBilling } from '@/features/plus/billing';
 import { scheduleReminders } from '@/features/reminders';
 import { clearStorageProblem, getState, storageProblem, subscribe } from '@/store';
 import { C } from '@/theme/tokens';
@@ -53,6 +54,11 @@ function useReminderSync() {
       app.remove();
     };
   }, []);
+}
+
+/** Turns on subscriptions when this build has a billing key. */
+function useBilling() {
+  useEffect(() => startBilling(), []);
 }
 
 const LINKS = ['/', '/add-expense'];
@@ -138,6 +144,7 @@ export default function RootLayout() {
   });
 
   useReminderSync();
+  useBilling();
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync();

@@ -8,6 +8,7 @@ import { fmt } from '@/domain/money';
 import type { CurrencyCode, Goal } from '@/domain/types';
 import { LinkText, ListCard } from '@/features/core/components';
 import { AmountInput, TextField } from '@/features/onboarding/kit';
+import { requirePlus } from '@/features/plus/state';
 import { DateField } from '@/features/onboarding/time';
 import { actions, getState, newId, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
@@ -51,7 +52,7 @@ export default function Goals() {
       {editing === 'new' ? (
         <GoalForm cur={cur} onDone={() => setEditing(null)} />
       ) : (
-        <Button kind="secondary" label="Add a goal" onPress={() => setEditing('new')} />
+        <Button kind="secondary" label="Add a goal" onPress={() => requirePlus() && setEditing('new')} />
       )}
     </Screen>
   );

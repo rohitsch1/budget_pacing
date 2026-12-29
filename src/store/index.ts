@@ -46,7 +46,6 @@ export const DEFAULT_PROFILE: Profile = {
   customCategories: [],
   overAckDate: null,
   reminders: { morning: true, morningAt: '08:30', evening: true, eveningAt: '21:00', quietWeekends: false },
-  plus: true, // free during early access
 };
 
 const KEY = 'pace.state.v1';

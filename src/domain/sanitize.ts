@@ -86,7 +86,6 @@ export function cleanProfile(v: unknown, def: Profile): Profile {
       eveningAt: time(r.eveningAt, def.reminders.eveningAt),
       quietWeekends: bool(r.quietWeekends, def.reminders.quietWeekends),
     },
-    plus: true,
   };
 }
 

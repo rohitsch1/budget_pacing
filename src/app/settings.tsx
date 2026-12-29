@@ -14,6 +14,7 @@ import { resetDraft } from '@/features/onboarding/draft';
 import { paydaySummary } from '@/features/onboarding/logic';
 import { TimeChanger, prettyTime } from '@/features/onboarding/time';
 import { cancelReminders, remindersAllowed, requestReminderPermission, scheduleReminders } from '@/features/reminders';
+import { requirePlus, usePlus } from '@/features/plus/state';
 import { actions, getState, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
@@ -23,6 +24,7 @@ type Busy = null | 'csv' | 'backup' | 'restore';
 export default function Settings() {
   const profile = useStore((s) => s.profile);
   const entryCount = useStore((s) => s.entries.length);
+  const plus = usePlus();
   const [name, setName] = useState(profile.name);
   const [busy, setBusy] = useState<Busy>(null);
   const [allowed, setAllowed] = useState(true);
@@ -77,6 +79,7 @@ export default function Settings() {
   };
 
   const onExport = () =>
+    requirePlus() &&
     run('csv', async () => {
       if (!getState().entries.length) {
         Alert.alert('Nothing to export yet', 'Add a spend first and it will show up in the CSV.');
@@ -167,9 +170,17 @@ export default function Settings() {
       <SectionLabel>DAYSURE PLUS</SectionLabel>
       <ListCard>
         <Row
-          label="Free during early access"
-          sub="Every feature is unlocked while Daysure is in early access"
-          right={<Pill label="Active" bg={C.okSoft} fg={C.ok} style={{ alignSelf: 'center' }} />}
+          label={plus.status === 'early' ? 'Free during early access' : plus.unlocked ? 'Daysure Plus' : 'Get Daysure Plus'}
+          sub={
+            plus.status === 'early'
+              ? 'Every feature is unlocked while Daysure is in early access'
+              : plus.billingIssue
+                ? 'Your last payment did not go through'
+                : plus.unlocked
+                  ? 'See or change your subscription'
+                  : 'Goals, past cycles, your own categories and export'
+          }
+          right={plus.status === 'early' || plus.status === 'plus' ? <Pill label="Active" bg={C.okSoft} fg={C.ok} style={{ alignSelf: 'center' }} /> : undefined}
           onPress={() => router.push('/paywall')}
           last
         />
@@ -265,7 +276,7 @@ export default function Settings() {
           <T v="bodySemi">Your money data stays on this phone</T>
         </View>
         <T v="small" color={C.inkMuted} style={{ lineHeight: 19 }}>
-          Daysure has no account and no server. Your plan, entries and screenshots are stored and read on this device only, and are never uploaded. Exports and backups go only where you choose to share them.
+          Daysure has no account and no server. Your plan, entries and screenshots are stored and read on this device only, and are never uploaded. Exports and backups go only where you choose to share them.{plus.status === 'early' ? '' : ' Subscriptions are handled by the app store and RevenueCat, which see the purchase and an anonymous ID, never your spending.'}
         </T>
       </Card>
 

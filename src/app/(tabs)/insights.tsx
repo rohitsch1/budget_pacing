@@ -11,6 +11,7 @@ import { fmt } from '@/domain/money';
 import { cycleLabel, cyclesWithEntries } from '@/features/core/helpers';
 import { CatBadge } from '@/features/core/components';
 import { buildInsights, type Insight } from '@/features/core/insights';
+import { requirePlus, usePlus } from '@/features/plus/state';
 import { useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
 
@@ -20,7 +21,8 @@ export default function Insights() {
   const today = useToday();
   const cycles = useMemo(() => cyclesWithEntries(profile, entries, today), [profile, entries, today]);
   const [pick, setPick] = useState(0);
-  const sel = Math.min(pick, cycles.length - 1);
+  const { unlocked } = usePlus();
+  const sel = unlocked ? Math.min(pick, cycles.length - 1) : 0;
   const cycle = cycles[sel];
   const refDate = sel === 0 ? today : cycle.end;
   const plan = useMemo(() => dayPlan(profile, entries, refDate), [profile, entries, refDate]);
@@ -50,7 +52,8 @@ export default function Insights() {
               key={c.start}
               label={i === 0 ? 'This cycle' : cycleLabel(c)}
               selected={i === sel}
-              onPress={() => setPick(i)}
+              icon={i > 0 && !unlocked ? 'lock' : undefined}
+              onPress={() => (i === 0 || requirePlus()) && setPick(i)}
             />
           ))}
           <View style={{ width: 12 }} />

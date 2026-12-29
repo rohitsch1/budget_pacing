@@ -11,6 +11,7 @@ import { fmt, SYMBOL } from '@/domain/money';
 import type { CurrencyCode } from '@/domain/types';
 import { loanWords } from '@/domain/words';
 import { actions, getState, useStore } from '@/store';
+import { requirePlus } from '@/features/plus/state';
 import { C, F, R, catStyle } from '@/theme/tokens';
 
 /** "Today, 11:40" · "Yesterday, 20:05" · "Fri 13 Nov, 09:12" */
@@ -150,7 +151,7 @@ export function CategoryPicker({ value, onChange, extra = [], small = false }: {
           style={{ height: h, minWidth: 140, paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1, borderColor: C.harbor, backgroundColor: C.white, fontFamily: F.bodySemi, fontSize: 14, color: C.ink }}
         />
       ) : (
-        <Chip label="+ New" onPress={() => setAdding(true)} style={{ height: h, borderStyle: 'dashed' }} />
+        <Chip label="+ New" onPress={() => requirePlus() && setAdding(true)} style={{ height: h, borderStyle: 'dashed' }} />
       )}
     </View>
   );

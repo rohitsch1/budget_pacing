@@ -5,6 +5,7 @@ import { Button, Header, Icon, Screen, T } from '@/components/ui';
 import { BUILTIN_CATEGORIES } from '@/domain/budget';
 import { CatBadge, ListCard, SectionLabel } from '@/features/core/components';
 import { TextField } from '@/features/onboarding/kit';
+import { requirePlus } from '@/features/plus/state';
 import { actions, getState, useStore } from '@/store';
 import { C } from '@/theme/tokens';
 
@@ -150,6 +151,7 @@ export default function Categories() {
           kind="secondary"
           label="Add a category"
           onPress={() => {
+            if (!requirePlus()) return;
             setAdding(true);
             setRenaming(null);
             setDraft('');
