@@ -10,7 +10,7 @@ import { C } from '@/theme/tokens';
 const EASE = Easing.out(Easing.cubic);
 
 /** A number that counts from what was on screen to its new value. */
-export function CountUp({ value, format, duration = 650, ...text }: Omit<TextProps, 'children'> & { value: number; format: (n: number) => string; duration?: number; v?: 'display' | 'number' | 'h1' | 'h2' | 'h3'; color?: string }) {
+export function CountUp({ value, format, duration = 500, ...text }: Omit<TextProps, 'children'> & { value: number; format: (n: number) => string; duration?: number; v?: 'display' | 'number' | 'h1' | 'h2' | 'h3'; color?: string }) {
   const still = useReducedMotion();
   const [shown, setShown] = useState(still ? value : 0);
   const from = useRef(still ? value : 0);
@@ -40,7 +40,7 @@ export function GrowBar({ height, color, delay = 0, radius = 6, style }: { heigh
   const still = useReducedMotion();
   const h = useSharedValue(still ? height : 0);
   useEffect(() => {
-    h.set(still ? height : withDelay(delay, withTiming(height, { duration: 450, easing: EASE })));
+    h.set(still ? height : withDelay(delay, withTiming(height, { duration: 350, easing: EASE })));
   }, [h, height, delay, still]);
   const grow = useAnimatedStyle(() => ({ height: h.get() }));
   return <Animated.View style={[{ width: '100%', backgroundColor: color, borderRadius: radius }, style, grow]} />;
@@ -52,7 +52,7 @@ export function FillBar({ value, color, track = C.lineSoft, height = 6, delay = 
   const to = Math.max(0, Math.min(1, value)) * 100;
   const w = useSharedValue(still ? to : 0);
   useEffect(() => {
-    w.set(still ? to : withDelay(delay, withTiming(to, { duration: 550, easing: EASE })));
+    w.set(still ? to : withDelay(delay, withTiming(to, { duration: 400, easing: EASE })));
   }, [w, to, delay, still]);
   const fill = useAnimatedStyle(() => ({ width: `${w.get()}%` }));
   return (
@@ -79,7 +79,7 @@ export function DayArc({ value, over = false, width = 280, stroke = 14, children
   const to = over ? 1 : Math.max(0, Math.min(1, value));
   const p = useSharedValue(still ? to : 0);
   useEffect(() => {
-    p.set(still ? to : withTiming(to, { duration: 800, easing: EASE }));
+    p.set(still ? to : withTiming(to, { duration: 500, easing: EASE }));
   }, [p, to, still]);
 
   const d = `M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}`;

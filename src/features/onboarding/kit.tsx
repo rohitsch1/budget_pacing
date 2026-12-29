@@ -271,7 +271,7 @@ export function AmountInput({
           borderRadius: 14,
           backgroundColor: C.white,
           borderWidth: focused ? 1.5 : 1,
-          borderColor: focused ? C.harbor : C.line,
+          borderColor: focused ? C.harbor : C.field,
         },
         style,
       ]}>
@@ -283,7 +283,7 @@ export function AmountInput({
         keyboardType={cents ? 'decimal-pad' : 'number-pad'}
         returnKeyType="done"
         placeholder={placeholder}
-        placeholderTextColor={C.inkDisabled}
+        placeholderTextColor={C.inkFaint}
         autoFocus={autoFocus}
         onFocus={() => {
           setFocused(true);
@@ -332,7 +332,7 @@ export function TextField({
           borderRadius: 14,
           backgroundColor: C.white,
           borderWidth: big || focused ? 1.5 : 1,
-          borderColor: big || focused ? C.harbor : C.line,
+          borderColor: big || focused ? C.harbor : C.field,
         },
         style,
       ]}>
@@ -341,7 +341,7 @@ export function TextField({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={C.inkDisabled}
+        placeholderTextColor={C.inkFaint}
         autoFocus={autoFocus}
         maxLength={maxLength}
         autoCapitalize={big ? 'words' : 'sentences'}
@@ -648,8 +648,8 @@ export function WeekdayToggles({ value, onChange }: { value: Weekday[]; onChange
             <T color={on ? C.mint : C.inkMuted} style={{ fontFamily: F.bodyBold, fontSize: 13 }}>
               {DAY_LETTER[d]}
             </T>
-            <T color={on ? C.mint : C.inkMuted} style={{ fontFamily: F.bodySemi, fontSize: 9 }}>
-              {on ? 'WORK' : 'OFF'}
+            <T color={on ? C.mint : C.inkMuted} style={{ fontFamily: F.bodySemi, fontSize: 12, lineHeight: 15 }}>
+              {on ? 'Work' : 'Off'}
             </T>
           </Pressable>
         );

@@ -118,8 +118,8 @@ export default function Loans() {
                         returnKeyType="done"
                         maxLength={3}
                         placeholder="e.g. 24"
-                        placeholderTextColor={C.inkDisabled}
-                        style={{ width: 90, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, fontFamily: F.display, fontSize: 15, color: C.ink, backgroundColor: C.white }}
+                        placeholderTextColor={C.inkFaint}
+                        style={{ width: 90, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.field, paddingHorizontal: 12, fontFamily: F.display, fontSize: 15, color: C.ink, backgroundColor: C.white }}
                       />
                     </View>
                   }

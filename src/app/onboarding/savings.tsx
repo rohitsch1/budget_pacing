@@ -65,7 +65,7 @@ export default function Savings() {
               <T style={{ fontFamily: F.display, fontSize: 15 }} numberOfLines={1} adjustsFontSizeToFit>
                 {fmt(o.a, cur)}
               </T>
-              <T v="caption" color={C.inkMuted} style={{ fontSize: 11 }}>
+              <T v="caption" color={C.inkMuted}>
                 {`${o.p}%`}
               </T>
             </Pressable>

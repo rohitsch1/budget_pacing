@@ -1,8 +1,9 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, SectionList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, Icon, Pill, T } from '@/components/ui';
+import { Button, Chip, Icon, Pill, T } from '@/components/ui';
 import { addDays, categoriesFor, dayPlan, entryDate, parseISODate, prettyDate, WEEKDAY_SHORT, type ISODate } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
@@ -100,7 +101,7 @@ export default function Activity() {
             <T v="h1" style={{ fontSize: 26 }}>
               Activity
             </T>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.field }}>
               <Icon name="search" size={20} color={C.inkMuted} />
               <TextInput
                 value={query}
@@ -167,8 +168,9 @@ export default function Activity() {
           <View style={{ paddingVertical: 40, alignItems: 'center', gap: 6 }}>
             <T v="bodySemi">{filtered ? 'Nothing matches' : 'No spends yet'}</T>
             <T v="small" color={C.inkMuted} style={{ textAlign: 'center' }}>
-              {filtered ? 'Try another search or filter.' : 'Tap + to add one, or share a payment screenshot to Daysure.'}
+              {filtered ? 'Try another search or filter.' : 'Add one here, or share a payment screenshot to Daysure.'}
             </T>
+            {filtered ? null : <Button small label="Add a spend" onPress={() => router.push('/add-expense')} style={{ marginTop: 10, paddingHorizontal: 28 }} />}
           </View>
         }
       />

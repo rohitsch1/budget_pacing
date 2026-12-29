@@ -78,7 +78,7 @@ export function Thumb({ uri, w = 40, h = 56, style }: { uri?: string | null; w?:
       {uri ? (
         <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
       ) : (
-        <T v="caption" color={C.inkMuted} style={{ fontSize: 10 }}>
+        <T v="caption" color={C.inkMuted}>
           text
         </T>
       )}

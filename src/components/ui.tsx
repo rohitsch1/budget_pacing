@@ -263,6 +263,7 @@ export function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      hitSlop={{ top: 5, bottom: 5, left: 3, right: 3 }}
       onPress={onPress}
       style={({ pressed }) => [
         {
@@ -445,7 +446,7 @@ export function Ring({
   const still = useReducedMotion();
   const p = useSharedValue(still ? v : 0);
   useEffect(() => {
-    p.set(still ? v : withTiming(v, { duration: 800, easing: Easing.out(Easing.cubic) }));
+    p.set(still ? v : withTiming(v, { duration: 500, easing: Easing.out(Easing.cubic) }));
   }, [p, v, still]);
   const arc = useAnimatedProps(() => ({ strokeDashoffset: circ * (1 - p.get()) }));
   return (

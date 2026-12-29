@@ -1,9 +1,10 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { FillBar, GrowBar } from '@/components/motion';
-import { Card, Chip, Screen, T } from '@/components/ui';
+import { Button, Card, Chip, Screen, T } from '@/components/ui';
 import { dayMonth, dayPlan, parseISODate, WEEKDAY_SHORT } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
@@ -60,8 +61,9 @@ export default function Insights() {
         <Card>
           <T v="bodySemi">Nothing to show yet</T>
           <T v="small" color={C.inkMuted}>
-            Insights appear once you have logged a few spends this cycle. Tap + to add one.
+            {"Once you log a few spends, you'll see where your money goes and how each day compares with its limit."}
           </T>
+          <Button small label="Add a spend" onPress={() => router.push('/add-expense')} style={{ marginTop: 6 }} />
         </Card>
       ) : (
         <>
@@ -80,7 +82,7 @@ export default function Insights() {
 
 function InsightCard({ insight, dark, index }: { insight: Insight; dark: boolean; index: number }) {
   return (
-    <Animated.View entering={FadeInDown.delay(index * 80).duration(400)}>
+    <Animated.View entering={FadeInDown.delay(Math.min(index, 3) * 60).duration(300)}>
       <Card dark={dark} style={{ gap: 6 }}>
         <T v="label" color={dark ? C.mint : C.link} style={{ letterSpacing: 0.6, fontFamily: F.bodySemi }}>
           {insight.kicker}
@@ -106,7 +108,7 @@ function Legend({ items }: { items: { label: string; color: string; line?: boole
       {items.map((it) => (
         <View key={it.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <View style={{ width: 10, height: it.line ? 2 : 10, borderRadius: it.line ? 0 : 3, backgroundColor: it.color }} />
-          <T v="caption" color={C.inkMuted} style={{ fontSize: 11 }}>
+          <T v="caption" color={C.inkMuted}>
             {it.label}
           </T>
         </View>
@@ -123,12 +125,12 @@ function WeekChart({ weeks, cur }: { weeks: ReturnType<typeof buildInsights>['we
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T v="bodySemi">Week by week</T>
-        <Legend items={[{ label: 'Spent', color: C.harbor }, { label: 'Over', color: C.coral }, { label: 'Plan', color: C.link, line: true }]} />
+        <Legend items={[{ label: 'Spent', color: C.harbor }, { label: 'Over', color: C.coralDeep }, { label: 'Plan', color: C.link, line: true }]} />
       </View>
       <View accessible accessibilityRole="image" accessibilityLabel={`Spending per week against plan. ${label}`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 18, height: H + 20, paddingHorizontal: 6 }}>
         {weeks.map((w, i) => (
           <View key={w.label} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-            <T v="caption" color={w.state === 'future' ? C.inkMuted : C.ink} style={{ fontSize: 11, fontFamily: F.bodySemi }}>
+            <T v="caption" color={w.state === 'future' ? C.inkMuted : C.ink} style={{ fontFamily: F.bodySemi }}>
               {w.state === 'future' ? '—' : fmt(w.spent, cur)}
             </T>
             <View style={{ width: '100%', height: H, justifyContent: 'flex-end' }}>
@@ -137,7 +139,7 @@ function WeekChart({ weeks, cur }: { weeks: ReturnType<typeof buildInsights>['we
               ) : (
                 <GrowBar
                   height={Math.max(4, (Math.max(0, w.spent) / max) * H)}
-                  color={w.spent > w.plan && w.plan > 0 ? C.coral : w.state === 'current' ? C.harborSoft : C.harbor}
+                  color={w.spent > w.plan && w.plan > 0 ? C.coralDeep : w.state === 'current' ? C.harborSoft : C.harbor}
                   delay={i * 60}
                   radius={5}
                   style={{ maxWidth: 40, alignSelf: 'center' }}
@@ -152,7 +154,7 @@ function WeekChart({ weeks, cur }: { weeks: ReturnType<typeof buildInsights>['we
       </View>
       <View style={{ flexDirection: 'row', gap: 18, paddingHorizontal: 6 }}>
         {weeks.map((w) => (
-          <T key={w.label} v="caption" color={C.inkMuted} style={{ flex: 1, textAlign: 'center', fontSize: 11 }}>
+          <T key={w.label} v="caption" color={C.inkMuted} style={{ flex: 1, textAlign: 'center' }}>
             {w.label}
           </T>
         ))}
@@ -173,7 +175,7 @@ function DailyChart({ daily, cur }: { daily: ReturnType<typeof buildInsights>['d
     <Card style={{ gap: 14 }}>
       <View style={{ gap: 8 }}>
         <T v="bodySemi">Daily spend vs limit</T>
-        <Legend items={[{ label: 'Within', color: C.success }, { label: 'Over', color: C.coral }, { label: 'Limit', color: C.harbor, line: true }]} />
+        <Legend items={[{ label: 'Within', color: C.success }, { label: 'Over', color: C.coralDeep }, { label: 'Limit', color: C.harbor, line: true }]} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
         <View style={{ gap: 2 }}>
@@ -200,10 +202,10 @@ function DailyChart({ daily, cur }: { daily: ReturnType<typeof buildInsights>['d
               onPress={() => setPicked(d.date)}
               style={{ flex: 1, maxWidth: 44, alignItems: 'center', gap: 6, paddingTop: 6, paddingBottom: 4, borderRadius: 10, backgroundColor: on ? C.paper : 'transparent' }}>
               <View style={{ width: '100%', height: H, alignItems: 'center', justifyContent: 'flex-end' }}>
-                <GrowBar height={d.spent > 0 ? Math.max(4, (d.spent / max) * H) : 2} color={d.spent > d.limit ? C.coral : d.spent > 0 ? C.success : C.chipLine} delay={i * 25} radius={4} style={{ width: 12 }} />
+                <GrowBar height={d.spent > 0 ? Math.max(4, (d.spent / max) * H) : 2} color={d.spent > d.limit ? C.coralDeep : d.spent > 0 ? C.success : C.chipLine} delay={i * 25} radius={4} style={{ width: 12 }} />
                 <View style={{ position: 'absolute', left: 1, right: 1, bottom: (d.limit / max) * H - 1, height: 2, borderRadius: 1, backgroundColor: C.harbor }} />
               </View>
-              <T v="caption" color={on ? C.ink : C.inkMuted} style={{ fontSize: 11, fontFamily: on ? F.bodyBold : F.body }}>
+              <T v="caption" color={on ? C.ink : C.inkMuted} style={{ fontFamily: on ? F.bodyBold : F.body }}>
                 {day.getDate()}
               </T>
             </Pressable>

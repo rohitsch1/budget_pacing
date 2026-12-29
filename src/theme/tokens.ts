@@ -9,13 +9,14 @@ export const C = {
   paper: '#F7F5F0', // app background
   white: '#FFFFFF',
   line: '#E5E1D8',
+  field: '#869194', // outline of boxes you type in
   lineSoft: '#EFEBE3',
   chipLine: '#DCD7CB',
   btnLine: '#CFC9BC',
   sand: '#EAE6DD',
   ink: '#0E3C47',
   inkMuted: '#4D5F63',
-  inkFaint: '#6C7C80',
+  inkFaint: '#5C6C70',
   inkDisabled: '#A5B2B4',
   onDark: '#EEF6F5',
   onDarkMuted: '#A9C6CC',
@@ -24,6 +25,7 @@ export const C = {
   ok: '#1F7A4D',
   okSoft: '#E3F3EA',
   coral: '#FF9877',
+  coralDeep: '#DB5F38', // over-limit bars on white (3:1 or better)
   coralSoft: '#FDE9E2',
   coralInk: '#B4401F',
   amberSoft: '#FFF1D6',

@@ -88,7 +88,7 @@ export default function ShareHowTo() {
                 return (
                   <View key={s} style={{ alignItems: 'center', gap: 4 }}>
                     {isUs ? <DaysureMark size={36} /> : <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#D9D9D6' }} />}
-                    <T v="caption" color="#555" style={{ fontSize: 10 }}>
+                    <T v="caption" color="#555">
                       {s}
                     </T>
                   </View>

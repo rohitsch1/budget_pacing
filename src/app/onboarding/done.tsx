@@ -45,7 +45,7 @@ export default function Done() {
       <View style={{ alignItems: 'center' }}>
         <Ring size={250} stroke={18} value={plan.limit > 0 ? 1 : 0} track={C.harborMid}>
           <View style={{ alignItems: 'center', gap: 2, width: 170 }}>
-            <T v="label" color={C.onDarkMuted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: 11, letterSpacing: 0.6, textAlign: 'center' }}>
+            <T v="label" color={C.onDarkMuted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ letterSpacing: 0.6, textAlign: 'center' }}>
               TODAY YOU CAN SPEND
             </T>
             <T v="number" color={C.onDark} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>

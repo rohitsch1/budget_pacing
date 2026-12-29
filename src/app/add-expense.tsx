@@ -113,7 +113,7 @@ export default function AddExpense() {
             })}>
             <Icon name="image" size={16} />
             <T v="small" style={{ fontFamily: F.bodySemi }}>
-              From screenshot
+              Screenshot
             </T>
           </Pressable>
         }
@@ -151,7 +151,7 @@ export default function AddExpense() {
           accessibilityLabel="Paid to"
           maxLength={60}
           returnKeyType="done"
-          style={{ height: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, fontFamily: F.body, fontSize: 14, color: C.ink }}
+          style={{ height: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.field, fontFamily: F.body, fontSize: 14, color: C.ink }}
         />
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -170,7 +170,7 @@ export default function AddExpense() {
               borderRadius: 12,
               backgroundColor: C.white,
               borderWidth: 1,
-              borderColor: C.line,
+              borderColor: C.field,
               fontFamily: F.body,
               fontSize: 14,
               color: C.ink,

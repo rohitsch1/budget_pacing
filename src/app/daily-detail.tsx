@@ -70,7 +70,7 @@ export default function DailyDetail() {
   const max = Math.max(1, ...bars.map((b) => b.limit));
   const extraWd = extraWeekdays.length === 1 ? WEEKDAY_LONG[extraWeekdays[0]] : 'extra days';
   const legend = profile.dayExtras.length ? `Tallest = weekend · mid = ${extraWd}` : 'Taller = weekend';
-  const labelEvery = bars.length > 16 ? 2 : 1;
+  const labelEvery = bars.length > 12 ? 2 : 1;
 
   return (
     <Screen scroll>
@@ -137,10 +137,10 @@ export default function DailyDetail() {
                   borderTopRightRadius: 6,
                   borderBottomLeftRadius: 3,
                   borderBottomRightRadius: 3,
-                  backgroundColor: i === 0 ? C.harbor : !b.work ? '#7CCFA9' : b.extra ? '#8CC5CF' : C.btnLine,
+                  backgroundColor: i === 0 ? C.harbor : !b.work ? C.success : b.extra ? '#3F8FA0' : C.field,
                 }}
               />
-              <T v="caption" color={C.inkMuted} style={{ fontSize: 10, fontFamily: i === 0 ? F.bodyBold : F.bodyMed }}>
+              <T v="caption" color={C.inkMuted} style={{ fontFamily: i === 0 ? F.bodyBold : F.bodyMed }}>
                 {i % labelEvery === 0 ? parseISODate(b.date).getDate() : ' '}
               </T>
             </View>

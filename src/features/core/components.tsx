@@ -56,7 +56,7 @@ export function EntryRow({ entry, withCategory = true, last = false }: { entry: 
         </T>
         {entry.countsToBudget ? null : (
           <View style={{ alignSelf: 'flex-start', marginTop: 2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: R.pill, backgroundColor: C.lineSoft }}>
-            <T v="caption" color={C.inkMuted} style={{ fontSize: 10, lineHeight: 14, fontFamily: F.bodySemi }}>
+            <T v="caption" color={C.inkMuted} style={{ fontFamily: F.bodySemi }}>
               not in daily limit
             </T>
           </View>
@@ -75,7 +75,7 @@ export function DateTile({ date, bg = C.paper }: { date: ISODate; bg?: string })
   const d = parseISODate(date);
   return (
     <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <T v="caption" color={C.inkMuted} style={{ fontFamily: F.bodyBold, fontSize: 10, lineHeight: 12 }}>
+      <T v="caption" color={C.inkMuted} style={{ fontFamily: F.bodyBold, fontSize: 12, lineHeight: 14 }}>
         {WEEKDAY_SHORT[d.getDay()].toUpperCase()}
       </T>
       <T v="h3" style={{ fontFamily: F.display, fontSize: 17, lineHeight: 19 }}>

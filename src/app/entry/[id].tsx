@@ -113,7 +113,7 @@ function Editor({ entry }: { entry: Entry }) {
     height: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: C.line,
+    borderColor: C.field,
     backgroundColor: C.white,
     paddingHorizontal: 14,
     fontFamily: F.body,

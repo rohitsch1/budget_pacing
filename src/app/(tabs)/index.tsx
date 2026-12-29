@@ -67,7 +67,7 @@ export default function Today() {
       </View>
 
       {/* Hero: today's limit */}
-      <Animated.View entering={FadeInDown.duration(500)}>
+      <Animated.View entering={FadeInDown.duration(300)}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${over ? 'Over today by' : 'Left today'} ${fmt(Math.abs(plan.left), cur)}. Today's limit ${fmt(plan.limit, cur)}. See how it works`}
@@ -266,9 +266,12 @@ export default function Today() {
               ))}
             </ListCard>
           ) : (
-            <T v="small" color={C.inkMuted} style={{ paddingVertical: 12 }}>
-              Nothing logged today yet. Tap + to add a spend.
-            </T>
+            <Card style={{ gap: 12 }}>
+              <T v="small" color={C.inkMuted}>
+                Nothing logged today yet. Add each spend and the number above stays right.
+              </T>
+              <Button small kind="secondary" label="Add a spend" onPress={() => router.push('/add-expense')} />
+            </Card>
           )}
       </View>
     </Screen>

@@ -146,7 +146,7 @@ export default function Week() {
               <T v="bodySemi" style={{ fontSize: 13 }}>
                 {x.label}
               </T>
-              <T v="caption" color={C.inkMuted} style={{ fontSize: 11 }}>
+              <T v="caption" color={C.inkMuted}>
                 {`Every ${WEEKDAY_LONG[x.weekday]} · ${info.perWeekday[x.weekday]} this cycle`}
               </T>
             </View>
