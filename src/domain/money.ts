@@ -34,6 +34,14 @@ export function fmt(
   return s;
 }
 
+/** Keep what was typed to a valid amount: digits, one decimal point, two decimals. */
+export function cleanDecimal(text: string): string {
+  const t = text.replace(/[^0-9.]/g, '');
+  const i = t.indexOf('.');
+  if (i < 0) return t.slice(0, 9);
+  return `${t.slice(0, i).slice(0, 9) || '0'}.${t.slice(i + 1).replace(/\./g, '').slice(0, 2)}`;
+}
+
 export function currencyForCountry(country: string): CurrencyCode {
   const m: Record<string, CurrencyCode> = {
     India: 'INR', 'United States': 'USD', 'United Kingdom': 'GBP', 'United Arab Emirates': 'AED',

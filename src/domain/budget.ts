@@ -129,7 +129,7 @@ export function emiMonthsLeft(e: Emi, date: ISODate = todayISO()): number | null
 export function planTotals(p: Profile, date: ISODate = todayISO()) {
   const incomeEntered = sum(p.incomes);
   const factor = p.irregularIncome ? (p.irregularFactor ?? 0.85) : 1;
-  const income = Math.round(incomeEntered * factor);
+  const income = factor === 1 ? incomeEntered : Math.round(incomeEntered * factor);
   const bills = sum(p.bills);
   const emis = sum(activeEmis(p, date));
   const routine = p.routineMonthly || 0;
@@ -255,16 +255,21 @@ export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()
   };
 }
 
-/** Limit for each remaining day assuming nothing more is spent (for week strips). */
+/**
+ * Limit for each remaining day (for week strips). Once today is over its limit, the coming days are worked out from
+ * what is really left, so they match the "new plan" shown on Today.
+ */
 export function projectedLimits(p: Profile, entries: Entry[], date: ISODate = todayISO(), count = 7) {
   const plan = dayPlan(p, entries, date);
+  const next = plan.left < 0 && addDays(date, 1) <= plan.cycle.end ? dayPlan(p, entries, addDays(date, 1)) : plan;
+  const perUnit = next.sumWeights > 0 ? Math.max(0, next.remaining - next.extrasReserved) / next.sumWeights : 0;
   const out: { date: ISODate; limit: number; work: boolean; extra: number }[] = [];
   for (let i = 0; i < count; i++) {
     const d = addDays(date, i);
     if (d > plan.cycle.end) break;
     const work = isWorkDay(p, d);
     const x = extrasFor(p, d).amount;
-    out.push({ date: d, work, extra: x, limit: i === 0 ? plan.limit : Math.round((work ? plan.perWorkDay : plan.perWeekendDay) + x) });
+    out.push({ date: d, work, extra: x, limit: i === 0 ? plan.limit : Math.round(perUnit * (work ? 1 : p.weekendWeight || 1.6) + x) });
   }
   return out;
 }
@@ -280,9 +285,37 @@ export function nextDue(dueDay: number, from: ISODate): ISODate {
 export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 export const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+let monthFirst = false;
+/** US style ("Nov 15") when true, otherwise "15 Nov". The store keeps this in step with the user's region. */
+export function setMonthFirst(v: boolean) {
+  monthFirst = v;
+}
+/** "15 Nov" or "Nov 15"; the year is added when asked. */
+export function dayMonth(d: Date, withYear = false): string {
+  const m = MONTH_SHORT[d.getMonth()];
+  const s = monthFirst ? `${m} ${d.getDate()}` : `${d.getDate()} ${m}`;
+  return withYear ? `${s}${monthFirst ? ',' : ''} ${d.getFullYear()}` : s;
+}
+/** "Tue 17 Nov" / "Tue, Nov 17", with the year when it isn't this year. */
 export function prettyDate(s: ISODate): string {
   const d = parseISODate(s);
-  return `${WEEKDAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
+  return `${WEEKDAY_SHORT[d.getDay()]}${monthFirst ? ',' : ''} ${dayMonth(d, d.getFullYear() !== new Date().getFullYear())}`;
+}
+/** "1–30 Nov" / "Nov 1–30" / "28 Oct – 3 Nov" */
+export function dateRange(from: ISODate, to: ISODate): string {
+  const a = parseISODate(from);
+  const b = parseISODate(to);
+  if (a.getMonth() !== b.getMonth()) return `${dayMonth(a)} – ${dayMonth(b)}`;
+  const m = MONTH_SHORT[b.getMonth()];
+  return monthFirst ? `${m} ${a.getDate()}–${b.getDate()}` : `${a.getDate()}–${b.getDate()} ${m}`;
+}
+/** "14:40" → "2:40 pm" */
+export function clock(hhmm: string): string {
+  const m = /^(\d\d):(\d\d)/.exec(hhmm);
+  if (!m) return '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`;
 }
 
 /**

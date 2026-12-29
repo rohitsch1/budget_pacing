@@ -26,6 +26,8 @@ export interface ObDraft {
   cash: number | null;
   savedSoFar: number | null;
   debts: Debt[];
+  /** questions with a default value that the user has really answered */
+  answered: string[];
 }
 
 const KEY = 'pace.onboarding.draft.v1';
@@ -38,12 +40,15 @@ const EMPTY: ObDraft = {
   cash: null,
   savedSoFar: null,
   debts: [],
+  answered: [],
 };
 
 function load(): ObDraft {
   try {
     const raw = Storage.getItemSync(KEY);
-    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<ObDraft>) } : EMPTY;
+    if (!raw) return EMPTY;
+    const d = { ...EMPTY, ...(JSON.parse(raw) as Partial<ObDraft>) };
+    return { ...d, debts: Array.isArray(d.debts) ? d.debts : [], answered: Array.isArray(d.answered) ? d.answered : [] };
   } catch {
     return EMPTY;
   }
@@ -60,6 +65,11 @@ export function updateDraft(patch: Partial<ObDraft>) {
     // keep in memory
   }
   listeners.forEach((l) => l());
+}
+
+export function markAnswered(...keys: string[]) {
+  const next = [...new Set([...draft.answered, ...keys])];
+  if (next.length !== draft.answered.length) updateDraft({ answered: next });
 }
 
 export function getDraft(): ObDraft {
@@ -79,5 +89,5 @@ export function useDraft(): ObDraft {
 
 /** Clear onboarding-only answers (used by Settings → Delete all data). */
 export function resetDraft() {
-  updateDraft({ ...EMPTY, debts: [] });
+  updateDraft({ ...EMPTY });
 }

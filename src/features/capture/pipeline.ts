@@ -85,7 +85,9 @@ export async function runPipeline(input: PipelineInput, opts: { allowQuick?: boo
   });
   // A payment that looks like a planned bill/EMI goes to the full form, where "Already in my plan" is shown.
   const planned = parsed.amount !== null && parsed.currency === st.profile.currency ? matchPlanned(st.profile, parsed.amount, parsed.payee) : null;
-  return { session, route: decideRoute(parsed, session.duplicateId, !!opts.allowQuick && !planned) };
+  // Another currency needs the amount in the user's own money first, so it never takes the one-tap route.
+  const homeMoney = parsed.currency === st.profile.currency;
+  return { session, route: decideRoute(parsed, session.duplicateId, !!opts.allowQuick && !planned && homeMoney) };
 }
 
 /** Done with a receipt (added, merged or skipped): forget the pending item and shared cache files. */

@@ -14,13 +14,17 @@ async function restore() {
   try {
     const b = await pickBackup();
     if (!b) return;
-    Alert.alert('Restore this backup?', `It has your plan and ${b.entries} ${b.entries === 1 ? 'entry' : 'entries'}.`, [
+    Alert.alert('Restore this backup?', `It has your plan and ${b.entries} ${b.entries === 1 ? 'entry' : 'entries'}.${b.skipped ? ` ${b.skipped} damaged ${b.skipped === 1 ? 'entry' : 'entries'} can't be restored.` : ''}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Restore',
         onPress: () => {
-          applyBackup(b);
-          router.replace('/');
+          try {
+            applyBackup(b);
+            router.replace('/');
+          } catch {
+            Alert.alert('Could not restore', 'That file is not a Pace backup.');
+          }
         },
       },
     ]);
@@ -49,7 +53,7 @@ export default function Welcome() {
               YOU CAN SPEND
             </T>
             <T v="number" color={C.onDark} numberOfLines={1} adjustsFontSizeToFit>
-              {fmt(323, currency)}
+              {fmt(currency === 'INR' ? 323 : 48, currency)}
             </T>
             <T v="small" color={C.onDarkMuted}>
               more today
@@ -71,7 +75,7 @@ export default function Welcome() {
         <Button kind="mint" label="Get started" onPress={() => router.push('/onboarding/how')} />
         <Button kind="onDark" label="Restore from a backup" onPress={restore} />
         <T v="caption" color={C.onDarkMuted} style={{ textAlign: 'center', lineHeight: 18 }}>
-          We never ask for bank passwords, UPI PINs or card details.
+          We never ask for bank passwords, PINs or card details.
         </T>
       </View>
     </View>

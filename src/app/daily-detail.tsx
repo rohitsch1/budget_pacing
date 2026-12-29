@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { Card, Header, Icon, Screen, T } from '@/components/ui';
 import { addDays, dayPlan, isWorkDay, parseISODate, planTotals, projectedLimits, WEEKDAY_LONG } from '@/domain/budget';
+import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import { Row } from '@/features/core/components';
 import { billsInCycle, countFrom, joinDates, ordinal, shortDay } from '@/features/core/helpers';
@@ -13,7 +14,8 @@ import { C, F, R } from '@/theme/tokens';
 export default function DailyDetail() {
   const profile = useStore((s) => s.profile);
   const entries = useStore((s) => s.entries);
-  const plan = useMemo(() => dayPlan(profile, entries), [profile, entries]);
+  const today = useToday();
+  const plan = useMemo(() => dayPlan(profile, entries, today), [profile, entries, today]);
   const bars = useMemo(() => projectedLimits(profile, entries, plan.date, plan.daysLeft), [profile, entries, plan]);
   const bills = useMemo(() => billsInCycle(profile, plan), [profile, plan]);
   const cur = profile.currency;
@@ -36,7 +38,7 @@ export default function DailyDetail() {
   const extraWeekdays = Array.from(new Set(profile.dayExtras.map((x) => x.weekday)));
   const extraTitle =
     labels.length === 1 && extraWeekdays.length === 1
-      ? `${WEEKDAY_LONG[extraWeekdays[0]]} ${labels[0].toLowerCase()} first`
+      ? `${labels[0].toLowerCase().includes(WEEKDAY_LONG[extraWeekdays[0]].toLowerCase()) ? '' : `${WEEKDAY_LONG[extraWeekdays[0]]} · `}${labels[0]} first`
       : 'Day extras first';
   const pool = Math.max(0, plan.remaining - plan.extrasReserved);
   const shares = Math.round(plan.sumWeights * 10) / 10;
@@ -64,7 +66,7 @@ export default function DailyDetail() {
   if (bills.passed.length) {
     const names = bills.passed.map((b) => b.name);
     const days = Array.from(new Set(bills.passed.map((b) => ordinal(parseISODate(b.date).getDate()))));
-    keptText += `${keptText ? '. ' : ''}${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} paid on the ${days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0]}.`;
+    keptText += `${keptText ? '. ' : ''}${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} due on the ${days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0]}.`;
   }
 
   const max = Math.max(1, ...bars.map((b) => b.limit));
@@ -88,13 +90,13 @@ export default function DailyDetail() {
         ) : null}
         <Row
           label={`${fmt(pool, cur)} over ${plan.daysLeft} ${plan.daysLeft === 1 ? 'day' : 'days'}`}
-          sub={`${plan.workDaysLeft} office ${plan.workDaysLeft === 1 ? 'day' : 'days'} + ${plan.weekendDaysLeft} weekend ${plan.weekendDaysLeft === 1 ? 'day' : 'days'} × ${ww}`}
+          sub={`${plan.workDaysLeft} work ${plan.workDaysLeft === 1 ? 'day' : 'days'} + ${plan.weekendDaysLeft} ${plan.weekendDaysLeft === 1 ? 'day' : 'days'} off × ${ww}`}
           value={`${shares} shares`}
         />
-        <Row label="One share (an office day)" value={fmt(plan.perWorkDay, cur)} />
+        <Row label="One share (a work day)" value={fmt(plan.perWorkDay, cur)} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 8 }}>
           <T v="bodySemi" style={{ fontFamily: F.bodyBold, flex: 1 }}>
-            {`Today, ${todayWork ? 'an office day' : 'a weekend day'}${plan.extraTodayLabel ? ` + ${plan.extraTodayLabel}` : ''}`}
+            {`Today, ${todayWork ? 'a work day' : 'a day off'}${plan.extraTodayLabel ? ` + ${plan.extraTodayLabel}` : ''}`}
           </T>
           <View style={{ backgroundColor: C.mintSoft, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 }}>
             <T v="h2" style={{ fontFamily: F.displayBold, fontSize: 20 }}>
@@ -125,7 +127,7 @@ export default function DailyDetail() {
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={`Daily limits for the next ${bars.length} days: ${fmt(plan.perWorkDay, cur)} on office days, ${fmt(plan.perWeekendDay, cur)} on weekend days`}
+          accessibilityLabel={`Daily limits for the next ${bars.length} days: ${fmt(plan.perWorkDay, cur)} on work days, ${fmt(plan.perWeekendDay, cur)} on days off`}
           style={{ flexDirection: 'row', alignItems: 'flex-end', gap: bars.length > 20 ? 2 : 4, height: 110 }}>
           {bars.map((b, i) => (
             <View key={b.date} style={{ flex: 1, alignItems: 'center', gap: 4 }}>

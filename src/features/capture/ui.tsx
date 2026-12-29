@@ -6,9 +6,10 @@ import { Pressable, Switch, TextInput, View, type ViewStyle } from 'react-native
 import Svg, { Path } from 'react-native-svg';
 
 import { Chip, T } from '@/components/ui';
-import { BUILTIN_CATEGORIES, categoriesFor, MONTH_SHORT, prettyDate, todayISO, addDays } from '@/domain/budget';
+import { BUILTIN_CATEGORIES, categoriesFor, clock, dayMonth, parseISODate, prettyDate, todayISO, addDays } from '@/domain/budget';
 import { fmt, SYMBOL } from '@/domain/money';
 import type { CurrencyCode } from '@/domain/types';
+import { loanWords } from '@/domain/words';
 import { actions, getState, useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
 
@@ -19,11 +20,11 @@ export function whenLabel(at: string | null | undefined, opts: { time?: boolean 
   const t = at.length >= 16 ? at.slice(11, 16) : '';
   const today = todayISO();
   const day = d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : prettyDate(d);
-  return opts.time === false || !t ? day : `${day}, ${t}`;
+  return opts.time === false || !t ? day : `${day}, ${clock(t)}`;
 }
 
 export function shortDate(at: string): string {
-  return `${Number(at.slice(8, 10))} ${MONTH_SHORT[Number(at.slice(5, 7)) - 1]}`;
+  return dayMonth(parseISODate(at));
 }
 
 /** What the keypad shows: grouped whole part + whatever decimals were typed. */
@@ -87,7 +88,7 @@ export function Thumb({ uri, w = 40, h = 56, style }: { uri?: string | null; w?:
 
 export function TextLink({ label, onPress, color = C.link }: { label: string; onPress: () => void; color?: string }) {
   return (
-    <Pressable accessibilityRole="link" hitSlop={8} onPress={onPress}>
+    <Pressable accessibilityRole="link" hitSlop={12} onPress={onPress} style={{ minHeight: 24, justifyContent: 'center' }}>
       <T v="small" color={color} style={{ fontFamily: F.bodySemi }}>
         {label}
       </T>
@@ -155,20 +156,21 @@ export function CategoryPicker({ value, onChange, extra = [], small = false }: {
   );
 }
 
-/** "Already in my plan (bill/EMI)" switch: ON means the payment doesn't count toward the daily limit. */
+/** "Already in my plan" switch: ON means the payment doesn't count toward the daily limit. */
 export function PlannedToggle({ value, onChange, hint }: { value: boolean; onChange: (v: boolean) => void; hint?: string | null }) {
+  const w = loanWords(useStore((s) => s.profile.region));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: value ? C.amberSoft : C.white, borderWidth: 1, borderColor: value ? C.amberSoft : C.line }}>
       <View style={{ flex: 1, gap: 2 }}>
         <T v="bodySemi" style={{ fontSize: 14 }}>
-          Already in my plan (bill/EMI)
+          {`Already in my plan (${w.planned})`}
         </T>
         <T v="caption" color={value ? C.amberInk : C.inkMuted}>
-          {value ? (hint ?? "Won't count toward today's limit") : 'Counts toward your daily limit'}
+          {hint ?? (value ? "Won't count toward today's limit" : 'Counts toward your daily limit')}
         </T>
       </View>
       <Switch
-        accessibilityLabel="Already in my plan, bill or EMI"
+        accessibilityLabel="Already in my plan"
         value={value}
         onValueChange={onChange}
         trackColor={{ true: C.harbor, false: C.chipLine }}

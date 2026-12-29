@@ -18,11 +18,12 @@ export default function ShareUnread() {
   const home = useStore((s) => s.profile.currency);
   const entries = useStore((s) => s.entries);
   const p = session?.parsed;
-  const currency = p?.currency ?? home;
+  const currency = home; // the typed amount is always in the user's own money
+  const seen = p?.currency ?? home;
   const failed = p?.direction === 'failed';
 
   const [amt, setAmt] = useState('');
-  const [category, setCategory] = useState<string>(p?.category ?? 'Other');
+  const [category, setCategory] = useState<string>(p?.category ?? '');
   const n = parseFloat(amt || '0') || 0;
   void entries;
   const { after } = impactOf({ kind: 'expense', amount: n, at: p?.at });
@@ -31,8 +32,8 @@ export default function ShareUnread() {
   const found = (p?.found ?? []).filter((f) => !/^[₹$€£]/.test(f));
 
   const save = () => {
-    if (!n) return;
-    saveFromSession(session?.id, { amount: n, category });
+    if (!n || !category) return;
+    saveFromSession(session?.id, { amount: n, category, currency: home });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     goHome();
   };
@@ -44,9 +45,9 @@ export default function ShareUnread() {
 
   const title = failed ? "This payment didn't go through" : "We couldn't find the amount";
   const body = failed
-    ? `Failed payments aren't counted${p?.amount ? ` (${fmt(p.amount, currency)})` : ''}. If money did leave your account, type it below.`
+    ? `Failed payments aren't counted${p?.amount ? ` (${fmt(p.amount, seen)})` : ''}. If money did leave your account, type it below.`
     : session?.imageUri
-      ? 'The screenshot may be cropped or blurry. Type the amount and we’ll do the rest.'
+      ? 'The screenshot may be cropped or blurry. Type the amount in your own currency and we’ll do the rest.'
       : 'We couldn’t read that. Type the amount and we’ll do the rest.';
 
   return (
@@ -54,7 +55,7 @@ export default function ShareUnread() {
       footer={
         <>
           <Keypad value={amt} onChange={setAmt} />
-          <Button label={n ? `Save ${fmt(n, currency)}${p?.payee ? ` to ${p.payee}` : ''}` : 'Enter an amount'} disabled={!n} onPress={save} />
+          <Button label={!n ? 'Enter an amount' : !category ? 'Pick a category' : `Save ${fmt(n, currency)}${p?.payee ? ` to ${p.payee}` : ''}`} disabled={!n || !category} onPress={save} />
         </>
       }>
       <Header close title="Shared to Pace" onBack={close} right={<TextLink label="Try another" onPress={tryAnother} />} />

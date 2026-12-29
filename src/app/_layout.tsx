@@ -5,16 +5,18 @@ import {
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { router, Stack, type ErrorBoundaryProps, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState, Platform, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { shareBackup } from '@/features/backup';
 import { scheduleReminders } from '@/features/reminders';
-import { getState, subscribe } from '@/store';
+import { clearStorageProblem, getState, storageProblem, subscribe } from '@/store';
 import { C } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
@@ -53,6 +55,77 @@ function useReminderSync() {
   }, []);
 }
 
+const LINKS = ['/', '/add-expense'];
+
+/** Opens the screen a tapped reminder is about. Rendered next to the navigator so it is ready to navigate. */
+function ReminderLinks() {
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const open = (r: Notifications.NotificationResponse | null) => {
+      const url = r?.notification.request.content.data?.url;
+      if (typeof url !== 'string' || !LINKS.includes(url)) return;
+      Notifications.clearLastNotificationResponse();
+      if (getState().onboarded) router.navigate(url as Href);
+    };
+    open(Notifications.getLastNotificationResponse());
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, []);
+  return null;
+}
+
+/** Says so when saved data couldn't be read, or when a change couldn't be saved. */
+function StorageNotice() {
+  useEffect(() => {
+    let told: string | null = null;
+    const check = () => {
+      const p = storageProblem();
+      if (p === told) return;
+      told = p;
+      if (p === 'unreadable') {
+        clearStorageProblem();
+        Alert.alert(
+          "We couldn't open your saved data",
+          'The file on this phone is damaged, so the app has started fresh. If you made a backup, choose “Restore from backup” on the first screen. The damaged copy has been kept.',
+        );
+      } else if (p === 'unsaved') {
+        Alert.alert("Your last change wasn't saved", 'Your phone may be out of storage. Free up some space, then make the change again before closing the app.');
+      }
+    };
+    check();
+    return subscribe(check);
+  }, []);
+  return null;
+}
+
+/** Shown instead of a blank or closed app when something unexpected breaks. Plain views only, so it can't fail too. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+  const button = { minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 } as const;
+  return (
+    <View style={{ flex: 1, backgroundColor: C.paper, justifyContent: 'center', padding: 24, gap: 14 }}>
+      <Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '700', color: C.ink }}>
+        Something went wrong
+      </Text>
+      <Text style={{ fontSize: 16, lineHeight: 23, color: C.inkMuted }}>
+        Your plan and spends are still on this phone. Try again. If it keeps happening, save a backup first.
+      </Text>
+      <Text style={{ fontSize: 13, color: C.inkMuted }}>{`Details: ${error.message}`}</Text>
+      <Pressable accessibilityRole="button" onPress={retry} style={[button, { backgroundColor: C.harbor }]}>
+        <Text style={{ color: C.white, fontSize: 16, fontWeight: '600' }}>Try again</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => shareBackup().catch(() => Alert.alert("Couldn't make a backup", 'Please try again.'))}
+        style={[button, { borderWidth: 1, borderColor: C.btnLine }]}>
+        <Text style={{ color: C.ink, fontSize: 16, fontWeight: '600' }}>Save a backup</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     Inter_400Regular,
@@ -86,6 +159,8 @@ export default function RootLayout() {
           <Stack.Screen name="goals" />
           <Stack.Screen name="categories" />
         </Stack>
+        <ReminderLinks />
+        <StorageNotice />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

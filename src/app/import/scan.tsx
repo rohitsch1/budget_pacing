@@ -45,7 +45,11 @@ export default function ImportScan() {
           return;
         }
       }
-      const r = await runPipeline({ imageUri, pendingId: params.pendingId, source: 'screenshot' });
+      const r = await runPipeline({ imageUri, pendingId: params.pendingId, source: 'screenshot' }).catch(() => null);
+      if (!r) {
+        router.replace('/share/unread');
+        return;
+      }
       if (!imageUri && r.session.imageUri) setUri(r.session.imageUri);
       const p = r.session.parsed;
       setSteps([p.amount !== null ? 'done' : 'miss', p.direction === 'unknown' ? 'miss' : 'done', 'run']);

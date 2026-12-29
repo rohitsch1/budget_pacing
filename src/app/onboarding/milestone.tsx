@@ -10,7 +10,7 @@ import { CURRENCY_WORD, describeWorkDays, frequencyLabel, onThe, sumAmounts } fr
 import { actions, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
-const NEXT = ['Bills and subscriptions', 'Loans and EMIs', 'Routine costs like groceries', 'Your week and what you save'];
+const next = (loans: string) => ['Bills and subscriptions', loans, 'Routine costs like groceries', 'Your week and what you save'];
 
 const WORK: Record<string, string> = { sal: 'salaried', free: 'freelance', self: 'self-employed', biz: 'business owner', other: '' };
 
@@ -36,7 +36,6 @@ export default function Milestone() {
   return (
     <ObScaffold
       dark
-      back={false}
       gap={22}
       footer={
         <>
@@ -76,7 +75,7 @@ export default function Milestone() {
         <T v="label" color={C.onDarkMuted} style={{ letterSpacing: 0.6 }}>
           STILL TO GO, ABOUT 2 MINUTES
         </T>
-        {NEXT.map((n) => (
+        {next(profile.region === 'IN' ? 'Loans and EMIs' : 'Loans and credit cards').map((n) => (
           <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.gold }} />
             <T v="small" color={C.onDark} style={{ flex: 1, fontSize: 14 }}>

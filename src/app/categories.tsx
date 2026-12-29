@@ -14,7 +14,7 @@ const RESERVED = [...BUILTIN_CATEGORIES, 'Income'].map((c) => c.toLowerCase());
 function problem(name: string, except?: string): string | null {
   const n = name.trim();
   if (!n) return 'Give it a name';
-  if (n.length > 24) return 'Keep it under 24 characters';
+  if (n.length > 24) return 'Keep it to 24 characters or fewer';
   const lower = n.toLowerCase();
   if (RESERVED.includes(lower)) return 'That one already exists';
   const custom = getState().profile.customCategories ?? [];
@@ -22,10 +22,7 @@ function problem(name: string, except?: string): string | null {
   return null;
 }
 
-/** Move every entry from one category to another. */
-function moveEntries(from: string, to: string) {
-  for (const e of getState().entries) if (e.category === from) actions.updateEntry(e.id, { category: to });
-}
+const moveEntries = actions.moveCategory;
 
 export default function Categories() {
   const custom = useStore((s) => s.profile.customCategories ?? []);

@@ -1,179 +1,182 @@
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { Button, Chip, T } from '@/components/ui';
+import { Chip, T } from '@/components/ui';
 import { emiMonthsLeft } from '@/domain/budget';
 import { fmt } from '@/domain/money';
-import type { Emi } from '@/domain/types';
-import { type CardBalance, updateDraft, useDraft } from '@/features/onboarding/draft';
-import { AddChip, Bubble, ItemEditor, ObScaffold, Reply, Segmented, SkipLink, useObFlow } from '@/features/onboarding/kit';
-import { emiEndDate, emiEndsLabel, onThe, sumAmounts } from '@/features/onboarding/logic';
-import { actions, newId, useStore } from '@/store';
+import { loanWords } from '@/domain/words';
+import { type CardBalance, markAnswered, updateDraft, useDraft } from '@/features/onboarding/draft';
+import { AddChip, Bubble, ItemEditor, NextButton, ObScaffold, Question, Reply, Segmented, SkipLink, useObFlow } from '@/features/onboarding/kit';
+import { type Item, itemProblem, useItems } from '@/features/onboarding/items';
+import { emiEndDate, onThe } from '@/features/onboarding/logic';
+import { actions, getState, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
-const KINDS = ['Home loan', 'Car loan', 'Bike loan', 'Personal loan', 'Education loan', 'Card EMI', 'Other loan'];
+interface Loan extends Item {
+  monthsLeft: number | null;
+  endDate?: string | null;
+}
+
+const KINDS_IN = ['Home loan', 'Car loan', 'Bike loan', 'Personal loan', 'Education loan', 'Card EMI', 'Other loan'];
+const KINDS = ['Car loan', 'Student loan', 'Personal loan', 'Mortgage', 'Credit card payment', 'Buy now, pay later', 'Other loan'];
 const CARD: { k: CardBalance; l: string }[] = [
-  { k: 'full', l: 'I pay it in full' },
-  { k: 'sometimes', l: 'Sometimes' },
-  { k: 'none', l: 'No card' },
+  { k: 'full', l: 'No, I pay it in full' },
+  { k: 'sometimes', l: 'Yes, sometimes' },
+  { k: 'none', l: "I don't have a card" },
 ];
 
-export default function Emis() {
+export default function Loans() {
   const profile = useStore((s) => s.profile);
   const draft = useDraft();
   const flow = useObFlow('/onboarding/routine');
-  const [has, setHas] = useState<'yes' | 'no'>(profile.emis.length ? 'yes' : 'no');
-  const [open, setOpen] = useState<string | null>(null);
   const cur = profile.currency;
-  const emis = profile.emis;
+  const w = loanWords(profile.region);
+  const items = useItems<Loan>(
+    () => getState().profile.emis.map((e) => ({ ...e, monthsLeft: emiMonthsLeft(e) })),
+    true,
+    (rows) =>
+      actions.updateProfile({
+        emis: rows.map(({ id, name, amount, dueDay, monthsLeft, endDate }) => ({
+          id,
+          name,
+          amount,
+          dueDay,
+          monthsLeft: monthsLeft || null,
+          // months left → the date of the last payment, so the loan stops counting once it's paid off
+          endDate: monthsLeft ? emiEndDate(dueDay, monthsLeft) : monthsLeft === 0 ? endDate : null,
+        })),
+      }),
+  );
+  const { rows, open, setOpen, total } = items;
+  const answered = flow.isEdit || draft.answered.includes('loans');
+  const [has, setHas] = useState<'yes' | 'no' | null>(rows.length ? 'yes' : answered ? 'no' : null);
 
-  const save = (next: Emi[]) => actions.updateProfile({ emis: next });
-  const patch = (id: string, p: Partial<Emi>) => save(emis.map((e) => (e.id === id ? { ...e, ...p } : e)));
-  /** Months left → also store the last instalment date so the EMI stops counting once paid off. */
-  const setMonthsLeft = (e: Emi, n: number | null) =>
-    patch(e.id, { monthsLeft: n, endDate: n ? emiEndDate(e.dueDay, n) : null });
-  const setDueDay = (e: Emi, d: number) => {
-    const left = emiMonthsLeft(e);
-    patch(e.id, { dueDay: d, endDate: left ? emiEndDate(d, left) : e.endDate ?? null });
-  };
-  const add = (name: string) => {
-    const e: Emi = { id: newId('emi'), name: name === 'Other loan' ? '' : name, amount: 0, dueDay: 5, monthsLeft: null };
-    save([...emis, e]);
-    setHas('yes');
-    setOpen(e.id);
-  };
+  const missing =
+    has === null
+      ? 'Choose yes or no to continue'
+      : has === 'yes' && !rows.length
+        ? 'Tap the loan you have, or choose No loans'
+        : has === 'yes' && items.missing
+          ? items.missing
+          : !draft.cardBalance && !flow.isEdit
+            ? 'One more: your credit card'
+            : null;
+  const loansDone = has === 'no' || (has === 'yes' && rows.length > 0 && !items.missing && open === null);
 
-  const total = sumAmounts(emis.filter((e) => emiMonthsLeft(e) !== 0));
-  const ending = emis
-    .map((e) => ({ e, left: emiMonthsLeft(e) }))
-    .filter((x) => x.left != null && x.left > 0 && x.left <= 18 && x.e.amount > 0)
-    .sort((a, b) => (a.left ?? 0) - (b.left ?? 0))[0];
+  const ending = rows
+    .filter((x) => x.monthsLeft && x.monthsLeft <= 18 && !itemProblem(x, true))
+    .sort((a, b) => (a.monthsLeft ?? 0) - (b.monthsLeft ?? 0))[0];
 
   return (
     <ObScaffold
       chapter="MONEY OUT"
-      right={flow.isEdit ? null : <SkipLink onPress={flow.skip} />}
+      reveal={`${has}${rows.length}${loansDone || !!draft.cardBalance}`}
+      right={flow.isEdit || has ? null : <SkipLink onPress={flow.skip} />}
       footer={
-        <Button
+        <NextButton
           label={flow.label('Continue')}
+          missing={missing}
           onPress={() => {
-            if (has === 'no') save([]);
-            else save(emis.filter((e) => e.amount > 0));
+            if (has === 'no') actions.updateProfile({ emis: [] });
+            markAnswered('loans');
             flow.go();
           }}
         />
       }>
-      <Bubble>Do you repay any loans? EMIs come first, so I&apos;ll keep them completely out of your spending money. No judgement here, most people have one.</Bubble>
+      <Bubble>{`Do you repay any loans? ${profile.region === 'IN' ? 'EMIs' : 'Loan payments'} come first, so I'll keep them out of your spending money. No judgement here, most people have one.`}</Bubble>
 
       <Segmented
         options={[
-          { key: 'yes', label: 'Yes, I have EMIs' },
+          { key: 'yes', label: 'Yes, I do' },
           { key: 'no', label: 'No loans' },
         ]}
         value={has}
-        onChange={(k) => {
-          setHas(k);
-          if (k === 'yes' && emis.length === 0) add('Personal loan');
-        }}
+        onChange={setHas}
       />
 
       {has === 'yes' ? (
         <View style={{ gap: 10 }}>
-          {emis.map((e) => (
+          {rows.map((e) => (
             <View key={e.id} style={{ backgroundColor: C.white, borderWidth: 1, borderColor: open === e.id ? C.harbor : C.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12 }}>
               {open === e.id ? (
                 <ItemEditor
-                  name={e.name}
-                  amount={e.amount}
-                  dueDay={e.dueDay}
+                  item={e}
                   currency={cur}
-                  onName={(v) => patch(e.id, { name: v })}
-                  onAmount={(v) => patch(e.id, { amount: v })}
-                  onDueDay={(v) => setDueDay(e, v)}
-                  onRemove={() => { save(emis.filter((x) => x.id !== e.id)); setOpen(null); }}
+                  onPatch={(p) => items.patch(e.id, p)}
+                  onRemove={() => items.remove(e.id)}
                   onDone={() => setOpen(null)}
                   extra={
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <T v="caption" color={C.inkMuted} style={{ flex: 1 }}>
+                      <T v="small" color={C.inkMuted} style={{ flex: 1 }}>
                         Months left (optional)
                       </T>
                       <TextInput
                         accessibilityLabel="Months left"
-                        value={emiMonthsLeft(e) == null ? '' : String(emiMonthsLeft(e))}
-                        onChangeText={(t) => {
-                          const n = t.replace(/[^0-9]/g, '');
-                          setMonthsLeft(e, n && Number(n) > 0 ? Math.min(600, Number(n)) : null);
-                        }}
+                        value={e.monthsLeft ? String(e.monthsLeft) : ''}
+                        onChangeText={(t) => items.patch(e.id, { monthsLeft: Math.min(600, Number(t.replace(/[^0-9]/g, ''))) || null })}
                         keyboardType="number-pad"
+                        returnKeyType="done"
+                        maxLength={3}
                         placeholder="e.g. 24"
                         placeholderTextColor={C.inkDisabled}
-                        style={{ width: 90, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, fontFamily: F.display, fontSize: 15, color: C.ink, backgroundColor: C.white }}
+                        style={{ width: 90, height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, fontFamily: F.display, fontSize: 15, color: C.ink, backgroundColor: C.white }}
                       />
                     </View>
                   }
                 />
               ) : (
-                <Pressable accessibilityRole="button" accessibilityHint="Edit loan" onPress={() => setOpen(e.id)} style={{ gap: 6 }}>
+                <Pressable accessibilityRole="button" accessibilityHint="Edit loan" onPress={() => setOpen(e.id)} style={{ gap: 6, minHeight: 44, justifyContent: 'center' }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                    <T v="bodySemi">{e.name || 'Loan'}</T>
-                    <T style={{ fontFamily: F.display, fontSize: 18 }}>{fmt(e.amount, cur)}</T>
-                  </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                    <T v="caption" color={C.inkMuted}>
-                      {onThe(e.dueDay) + (emiMonthsLeft(e) === 0 ? ' · paid off' : emiMonthsLeft(e) ? ` · ${emiMonthsLeft(e)} months left` : '')}
+                    <T v="bodySemi" style={{ flex: 1 }}>
+                      {e.name || 'Loan'}
                     </T>
-                    {emiEndsLabel(e) ? (
-                      <T v="caption" color={C.inkMuted}>
-                        {emiEndsLabel(e)}
-                      </T>
-                    ) : null}
+                    <T style={{ fontFamily: F.display, fontSize: 18 }}>{e.amount ? fmt(e.amount, cur) : '—'}</T>
                   </View>
+                  <T v="caption" color={C.inkMuted}>
+                    {itemProblem(e, true) ??
+                      onThe(e.dueDay ?? 1) + (e.monthsLeft === 0 ? ' · paid off' : e.monthsLeft ? ` · ${e.monthsLeft} ${e.monthsLeft === 1 ? 'month' : 'months'} left` : '')}
+                  </T>
                 </Pressable>
               )}
             </View>
           ))}
+          <T v="small" color={C.inkMuted}>
+            {rows.length ? 'Any others?' : 'Which one? Tap to add it.'}
+          </T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {KINDS.map((k) => (
-              <AddChip key={k} label={k} onPress={() => add(k)} />
+            {(profile.region === 'IN' ? KINDS_IN : KINDS).map((k) => (
+              <AddChip key={k} label={k} onPress={() => items.add({ name: k === 'Other loan' ? '' : k, amount: null, dueDay: null, monthsLeft: null }, 'emi')} />
             ))}
           </View>
         </View>
       ) : null}
 
-      <View style={{ gap: 8 }}>
-        <T v="bodySemi">Do you carry a credit card balance?</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {CARD.map((c) => (
-            <Chip key={c.k} label={c.l} selected={draft.cardBalance === c.k} onPress={() => updateDraft({ cardBalance: c.k })} />
-          ))}
-        </View>
-        {draft.cardBalance === 'sometimes' ? (
-          <T v="small" color={C.inkMuted}>
-            Tip: add what you usually pay towards the card as a “Card EMI” above, so it&apos;s set aside like any other loan.
-          </T>
-        ) : null}
-      </View>
-
-      <View style={{ flex: 1 }} />
-      {has === 'yes' && total > 0 ? (
-        <Reply k={`${total}-${ending?.e.id ?? ''}`}>
-          <T v="small" color={C.onDark} style={{ fontSize: 14, lineHeight: 21 }}>
-            {`${fmt(total, cur)} a month in EMIs.`}
-            {ending ? (
-              <>
-                {` Good news: the ${ending.e.name.toLowerCase() || 'loan'} ends in ${ending.left} ${ending.left === 1 ? 'month' : 'months'}, freeing up `}
-                <T v="small" color={C.mint} style={{ fontFamily: F.bodyBold, fontSize: 14 }}>
-                  {`${fmt(ending.e.amount, cur)} a month`}
-                </T>
-                .
-              </>
-            ) : (
-              ' I’ll set this aside before anything else.'
-            )}
-          </T>
+      {has === 'yes' && total > 0 && loansDone ? (
+        <Reply k={`${total}-${ending?.id ?? ''}`}>
+          {`${fmt(total, cur)} a month in ${w.many}. ${
+            ending?.amount
+              ? `Good news: “${ending.name}” ends in ${ending.monthsLeft} ${ending.monthsLeft === 1 ? 'month' : 'months'}, freeing up ${fmt(ending.amount, cur)} a month.`
+              : 'I’ll set this aside before anything else.'
+          }`}
         </Reply>
       ) : has === 'no' ? (
-        <Reply k="none">No loans. That gives your daily number a lot more room.</Reply>
+        <Reply k="none">No loans. That gives your daily number more room.</Reply>
+      ) : null}
+
+      {loansDone || draft.cardBalance ? (
+        <View style={{ gap: 8 }}>
+          <Question>Do you carry a credit card balance from month to month?</Question>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CARD.map((c) => (
+              <Chip key={c.k} label={c.l} selected={draft.cardBalance === c.k} onPress={() => updateDraft({ cardBalance: c.k })} />
+            ))}
+          </View>
+          {draft.cardBalance === 'sometimes' ? (
+            <T v="small" color={C.inkMuted}>
+              {`Tip: choose “Yes, I do” above and add what you usually pay as a “${profile.region === 'IN' ? 'Card EMI' : 'Credit card payment'}”, so it's set aside like any other loan.`}
+            </T>
+          ) : null}
+        </View>
       ) : null}
     </ObScaffold>
   );

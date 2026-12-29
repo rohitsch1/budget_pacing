@@ -8,9 +8,10 @@ import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Chip, Header, Icon, Keypad, Screen, T } from '@/components/ui';
 import { addDays, todayISO } from '@/domain/budget';
 import { fmt } from '@/domain/money';
+import { loanWords } from '@/domain/words';
 import type { Entry } from '@/domain/types';
 import { impactOf, localNowISO } from '@/features/capture/pipeline';
-import { matchPlanned } from '@/features/capture/planned';
+import { matchPlanned, plannedHint, suggestPlanned } from '@/features/capture/planned';
 import { CategoryPicker, ImpactPill, PlannedToggle, TextLink, typedAmount } from '@/features/capture/ui';
 import { actions, useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
@@ -26,29 +27,30 @@ export default function AddExpense() {
   const methods = profile.region === 'IN' ? METHODS_IN : METHODS_US;
 
   const [amt, setAmt] = useState('');
-  const [cat, setCat] = useState<string>('Food');
+  const [cat, setCat] = useState<string>('');
   const [note, setNote] = useState('');
   const [payee, setPayee] = useState('');
-  const [mi, setMi] = useState(0);
+  // starts on what was used last time, or unanswered
+  const [mi, setMi] = useState(() => methods.findIndex((x) => x.label === entries.find((e) => e.source === 'manual')?.method));
   // null = "Now" (stamped when saved)
   const [picked, setPicked] = useState<string | null>(null);
-  // null = follow the suggestion (Bills category / matches a bill or EMI); true/false = user's choice
+  // null = follow the suggestion (matches a bill or loan by name, or by amount in Bills); true/false = user's choice
   const [plannedChoice, setPlannedChoice] = useState<boolean | null>(null);
   const [picking, setPicking] = useState(false);
 
   const n = parseFloat(amt || '0') || 0;
   const yesterdayAt = `${addDays(todayISO(), -1)}T20:00:00`;
   const at = picked ?? localNowISO();
-  const match = n ? matchPlanned(profile, n, payee) : null;
-  const suggested = cat === 'Bills' || !!match;
+  const match = n ? matchPlanned(profile, n, payee, cat) : null;
+  const suggested = suggestPlanned(profile, n, payee, cat);
   const planned = plannedChoice ?? suggested;
   // recomputed every render (cheap); `entries` subscription keeps it live
   void entries;
   const { after } = impactOf({ kind: 'expense', amount: n, at, countsToBudget: !planned });
 
   const save = () => {
-    if (!n) return;
-    const m = methods[mi];
+    if (!n || !cat) return;
+    const m: Method | undefined = methods[mi];
     actions.addEntry({
       kind: 'expense',
       amount: n,
@@ -56,8 +58,8 @@ export default function AddExpense() {
       category: cat,
       payee: payee.trim() || undefined,
       note: note.trim() || undefined,
-      method: m.label,
-      methodTag: m.tag,
+      method: m?.label,
+      methodTag: m?.tag,
       source: 'manual',
       at: picked ?? localNowISO(),
       countsToBudget: !planned,
@@ -87,7 +89,7 @@ export default function AddExpense() {
       footer={
         <>
           <Keypad value={amt} onChange={setAmt} />
-          <Button label={n ? 'Save' : 'Enter an amount'} disabled={!n} onPress={save} />
+          <Button label={!n ? 'Enter an amount' : !cat ? 'Pick a category' : 'Save'} disabled={!n || !cat} onPress={save} />
         </>
       }>
       <Header
@@ -147,6 +149,7 @@ export default function AddExpense() {
           placeholder="Paid to (optional)"
           placeholderTextColor={C.inkFaint}
           accessibilityLabel="Paid to"
+          maxLength={60}
           returnKeyType="done"
           style={{ height: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, fontFamily: F.body, fontSize: 14, color: C.ink }}
         />
@@ -158,6 +161,7 @@ export default function AddExpense() {
             placeholder="What was it? (optional)"
             placeholderTextColor={C.inkFaint}
             accessibilityLabel="Note"
+            maxLength={120}
             returnKeyType="done"
             style={{
               flex: 1,
@@ -172,13 +176,13 @@ export default function AddExpense() {
               color: C.ink,
             }}
           />
-          <SmallToggle label={methods[mi].label} a11y="Payment method" onPress={() => setMi((mi + 1) % methods.length)} />
+          <SmallToggle label={methods[mi]?.label ?? 'Paid with?'} a11y="Payment method" onPress={() => setMi((mi + 1) % methods.length)} />
         </View>
 
         <PlannedToggle
           value={planned}
           onChange={setPlannedChoice}
-          hint={match ? `Matches your ${match.kind === 'emi' ? 'EMI' : 'bill'} “${match.name}” (${fmt(match.amount, currency)}). Won't count toward today.` : null}
+          hint={plannedHint(profile, match, planned, cat, match?.kind === 'emi' ? loanWords(profile.region).one : 'bill', match ? fmt(match.amount, currency) : '')}
         />
       </ScrollView>
 

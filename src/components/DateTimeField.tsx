@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Modal, Platform, Pressable, View, type ViewStyle } from 'react-native';
 
 import { Button, Icon, T } from '@/components/ui';
-import { addDays, MONTH_SHORT, todayISO, WEEKDAY_SHORT } from '@/domain/budget';
+import { addDays, prettyDate, todayISO } from '@/domain/budget';
 import { C, F, R } from '@/theme/tokens';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,8 +41,7 @@ export function formatWhen(at: string | null | undefined): string {
   if (day === today) label = 'Today';
   else if (day === addDays(today, -1)) label = 'Yesterday';
   else {
-    label = `${WEEKDAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
-    if (d.getFullYear() !== new Date().getFullYear()) label += ` ${d.getFullYear()}`;
+    label = prettyDate(day);
   }
   return `${label}, ${clock12(d)}`;
 }

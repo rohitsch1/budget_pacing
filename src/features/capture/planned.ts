@@ -21,14 +21,18 @@ const words = (s: string) =>
     .filter((w) => w.length >= 3);
 
 function namesMatch(payee: string | null | undefined, name: string): boolean {
-  if (!payee) return false;
+  // one or two letters ("a") would match almost anything
+  if (!payee || payee.trim().length < 3) return false;
   const a = words(payee);
   const b = words(name);
-  return a.some((w) => b.includes(w)) || payee.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(payee.toLowerCase());
+  return a.some((w) => b.includes(w)) || (name.trim().length >= 3 && payee.toLowerCase().includes(name.trim().toLowerCase()));
 }
 
-/** Bill / active EMI whose amount is within ±2% of `amount` (closest wins; a name match wins over amount-only). */
-export function matchPlanned(p: Profile, amount: number, payee?: string | null): PlannedMatch | null {
+/**
+ * Bill / active EMI whose amount is within ±2% of `amount` (closest wins; a name match wins over amount-only).
+ * In the Bills category a name match may differ more, because bills like electricity vary month to month.
+ */
+export function matchPlanned(p: Profile, amount: number, payee?: string | null, category?: string | null): PlannedMatch | null {
   if (!amount || amount <= 0) return null;
   const items: PlannedMatch[] = [
     ...p.bills.map((b) => ({ id: b.id, name: b.name, amount: Number(b.amount) || 0, kind: 'bill' as const, strong: false })),
@@ -39,8 +43,8 @@ export function matchPlanned(p: Profile, amount: number, payee?: string | null):
   for (const it of items) {
     if (it.amount <= 0) continue;
     const diff = Math.abs(it.amount - amount) / it.amount;
-    if (diff > 0.02) continue;
     const strong = namesMatch(payee, it.name);
+    if (diff > (strong && category === 'Bills' ? 0.5 : 0.02)) continue;
     const score = diff - (strong ? 1 : 0);
     if (score < bestScore) {
       bestScore = score;
@@ -50,7 +54,19 @@ export function matchPlanned(p: Profile, amount: number, payee?: string | null):
   return best;
 }
 
-/** Should the "Already in my plan (bill/EMI)" toggle default to ON? */
-export function suggestPlanned(p: Profile, amount: number, payee: string | null | undefined, category: string): boolean {
-  return category === 'Bills' || !!matchPlanned(p, amount, payee);
+/**
+ * Should "Already in my plan" default to ON? The same amount is not enough on its own: $60 of clothes is not
+ * the $60 phone bill, and hiding it would make today's number wrong. It also needs the payee or the Bills category.
+ */
+export function suggestPlanned(p: Profile, amount: number, payee: string | null | undefined, category: string | null | undefined): boolean {
+  const m = matchPlanned(p, amount, payee, category);
+  return !!m && (m.strong || category === 'Bills');
+}
+
+/** The line under the "Already in my plan" switch. */
+export function plannedHint(p: Profile, match: PlannedMatch | null, on: boolean, category: string | null | undefined, item: string, amount: string): string | null {
+  if (match && on) return `Matches your ${item} “${match.name}” (${amount}). Won't count toward today.`;
+  if (match) return `Same amount as your ${item} “${match.name}”. If this is that payment, turn this on.`;
+  if (!on && category === 'Bills' && p.bills.length) return 'Is this bill already in your plan? Then turn this on.';
+  return null;
 }

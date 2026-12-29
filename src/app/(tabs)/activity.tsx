@@ -3,7 +3,8 @@ import { Pressable, ScrollView, SectionList, TextInput, View } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, Icon, Pill, T } from '@/components/ui';
-import { addDays, categoriesFor, dayPlan, entryDate, parseISODate, prettyDate, todayISO, WEEKDAY_SHORT, type ISODate } from '@/domain/budget';
+import { addDays, categoriesFor, dayPlan, entryDate, parseISODate, prettyDate, WEEKDAY_SHORT, type ISODate } from '@/domain/budget';
+import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import type { Entry } from '@/domain/types';
 import { EntryRow, PendingBanner } from '@/features/core/components';
@@ -56,8 +57,8 @@ export default function Activity() {
   const categories = useMemo(() => categoriesFor(profile), [profile]);
   const filtered = query.trim() !== '' || kind !== 'all' || cat !== null;
 
+  const today = useToday();
   const sections = useMemo<Section[]>(() => {
-    const today = todayISO();
     const yesterday = addDays(today, -1);
     const byDay = new Map<ISODate, Entry[]>();
     for (const e of entries) {
@@ -84,7 +85,7 @@ export default function Activity() {
         }
         return { date: d, title, result, data };
       });
-  }, [entries, profile, query, kind, cat]);
+  }, [entries, profile, query, kind, cat, today]);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.paper }}>

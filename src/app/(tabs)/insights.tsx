@@ -3,7 +3,8 @@ import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Card, Chip, Screen, T } from '@/components/ui';
-import { dayPlan, parseISODate, todayISO } from '@/domain/budget';
+import { dayPlan, parseISODate } from '@/domain/budget';
+import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import { chartColor, cycleLabel, cyclesWithEntries } from '@/features/core/helpers';
 import { buildInsights, type Insight } from '@/features/core/insights';
@@ -13,7 +14,7 @@ import { C, F, R } from '@/theme/tokens';
 export default function Insights() {
   const profile = useStore((s) => s.profile);
   const entries = useStore((s) => s.entries);
-  const today = todayISO();
+  const today = useToday();
   const cycles = useMemo(() => cyclesWithEntries(profile, entries, today), [profile, entries, today]);
   const [pick, setPick] = useState(0);
   const sel = Math.min(pick, cycles.length - 1);
@@ -179,7 +180,7 @@ function DailyChart({ daily, cur }: { daily: ReturnType<typeof buildInsights>['d
         accessibilityLabel={`Last ${daily.length} days: over the limit on ${overDays} ${overDays === 1 ? 'day' : 'days'}`}
         style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: H }}>
         {daily.map((d) => (
-          <View key={d.date} style={{ flex: 1, height: H, justifyContent: 'flex-end' }}>
+          <View key={d.date} style={{ flex: 1, maxWidth: 32, height: H, justifyContent: 'flex-end' }}>
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: (d.limit / max) * H, height: 2, backgroundColor: C.harbor }} />
             <View
               style={{
@@ -194,7 +195,7 @@ function DailyChart({ daily, cur }: { daily: ReturnType<typeof buildInsights>['d
       </View>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {daily.map((d, i) => (
-          <T key={d.date} v="caption" color={C.inkMuted} style={{ flex: 1, textAlign: 'center', fontSize: 10 }}>
+          <T key={d.date} v="caption" color={C.inkMuted} style={{ flex: 1, maxWidth: 32, textAlign: 'center', fontSize: 10 }}>
             {i % 2 === (daily.length - 1) % 2 ? parseISODate(d.date).getDate() : ''}
           </T>
         ))}
@@ -242,7 +243,7 @@ function CategoryChart({ data, cur }: { data: ReturnType<typeof buildInsights>; 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderTopWidth: categories.length ? 1 : 0, borderTopColor: C.lineSoft, paddingTop: categories.length ? 10 : 0 }}>
           <View style={{ flex: 1, gap: 2 }}>
             <T v="small" style={{ fontFamily: F.bodySemi }}>
-              Bills & EMIs paid
+              Bills & loans paid
             </T>
             <T v="caption" color={C.inkMuted}>
               {`${outsideCount} ${outsideCount === 1 ? 'payment' : 'payments'} outside your daily limit`}

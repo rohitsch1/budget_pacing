@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { Button, Chip, Icon, T } from '@/components/ui';
+import { Chip, Icon, T } from '@/components/ui';
 import { currencyForCountry, fmt } from '@/domain/money';
 import type { CurrencyCode } from '@/domain/types';
-import { Bubble, LinkButton, ObScaffold, useObFlow } from '@/features/onboarding/kit';
+import { markAnswered, useDraft } from '@/features/onboarding/draft';
+import { Bubble, LinkButton, NextButton, ObScaffold, useObFlow } from '@/features/onboarding/kit';
 import { COUNTRIES, CURRENCY_NAMES } from '@/features/onboarding/logic';
 import { actions, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
@@ -15,20 +16,27 @@ export default function Country() {
   const profile = useStore((s) => s.profile);
   const flow = useObFlow('/onboarding/pay');
   const [q, setQ] = useState('');
-  const [showCur, setShowCur] = useState(false);
+  const elsewhere = profile.country === 'Somewhere else';
+  const [showCur, setShowCur] = useState(elsewhere);
+  // The phone's own region is offered as a suggestion; the user still has to say yes.
+  const [guess] = useState(profile.country);
+  const confirmed = useDraft().answered.includes('country') || flow.isEdit;
   const first = profile.name.trim().split(/\s+/)[0];
 
-  const list = COUNTRIES.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = COUNTRIES.filter((c) => c.name === 'Somewhere else' || c.name.toLowerCase().includes(q.trim().toLowerCase()));
   const info = COUNTRIES.find((c) => c.name === profile.country);
 
   const pick = (name: string) => {
     const c = COUNTRIES.find((x) => x.name === name);
+    markAnswered('country');
+    if (name === profile.country) return; // keeps a currency chosen by hand
+    setShowCur(name === 'Somewhere else');
     actions.updateProfile({ country: name, region: c?.region ?? 'OTHER', currency: currencyForCountry(name) });
   };
 
   return (
-    <ObScaffold chapter="ABOUT YOU" footer={<Button label={flow.label("That's right")} onPress={flow.go} />}>
-      <Bubble>{`Where are you based${first ? `, ${first}` : ''}? I'll set your currency, how numbers are written and which payment apps to recognise.`}</Bubble>
+    <ObScaffold chapter="ABOUT YOU" reveal={confirmed ? 'yes' : 'no'} footer={<NextButton label={flow.label(confirmed || elsewhere ? 'Continue' : `Yes, ${profile.country}`)} missing={confirmed || !elsewhere ? null : 'Pick your country to continue'} onPress={() => { if (confirmed) return flow.go(); markAnswered('country'); }} />}>
+      <Bubble>{`Where are you based${first ? `, ${first}` : ''}? I'll set your currency, how numbers are written and which payment apps to recognise.${!confirmed && !elsewhere ? ` Your phone says ${guess}. Is that right?` : ''}`}</Bubble>
 
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line }}>
@@ -45,7 +53,7 @@ export default function Country() {
         </View>
         <View style={{ backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 16, overflow: 'hidden' }}>
           {list.map((c, i) => {
-            const on = c.name === profile.country;
+            const on = c.name === profile.country && (confirmed || !elsewhere);
             return (
               <Pressable
                 key={c.code}
@@ -63,24 +71,16 @@ export default function Country() {
               </Pressable>
             );
           })}
-          {list.length === 0 ? (
-            <View style={{ padding: 16, gap: 4 }}>
-              <T v="bodySemi">Not in the list yet</T>
-              <T v="small" color={C.inkMuted}>
-                Pick the currency you&apos;re paid in below and Pace will work just the same.
-              </T>
-            </View>
-          ) : null}
         </View>
       </View>
 
-      <Bubble delay={300}>
+      {confirmed ? <Bubble delay={0}>
         <View style={{ gap: 8 }}>
           <T v="body">Got it. Here&apos;s how things will look:</T>
           {[
             ['Currency', CURRENCY_NAMES[profile.currency]],
             ['Amounts', fmt(100000, profile.currency, { decimals: true })],
-            ['Dates', info?.date ?? '15/11/2026'],
+            ['Dates', profile.region === 'US' ? 'Nov 15' : '15 Nov'],
             ['Payment apps', info?.apps ?? 'Banking apps, PayPal'],
           ].map(([k, v]) => (
             <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -92,6 +92,11 @@ export default function Country() {
               </T>
             </View>
           ))}
+          {flow.isEdit ? (
+            <T v="small" color={C.inkMuted}>
+              Changing the currency only changes the symbol. Amounts you already entered are not converted.
+            </T>
+          ) : null}
           <LinkButton label={showCur ? 'Hide currency options' : 'Use a different currency'} onPress={() => setShowCur((x) => !x)} />
           {showCur ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -101,7 +106,7 @@ export default function Country() {
             </View>
           ) : null}
         </View>
-      </Bubble>
+      </Bubble> : null}
     </ObScaffold>
   );
 }

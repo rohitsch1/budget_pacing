@@ -581,7 +581,7 @@ export function Keypad({
     else if (k === ".") {
       if (!a.includes(".")) a = (a || "0") + ".";
     } else if (a.includes(".") && a.split(".")[1].length >= 2) return;
-    else if (a.length < maxLen) a = a === "0" ? k : a + k;
+    else if (a.includes(".") || a.length < maxLen) a = a === "0" ? k : a + k;
     onChange(a);
   };
   const rows = [

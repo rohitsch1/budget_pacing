@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Button, Card, Icon, Pill, Ring, Screen, T } from '@/components/ui';
-import { dayPlan, isWorkDay, MONTH_SHORT, nextPayday, parseISODate, prettyDate, WEEKDAY_LONG, WEEKDAY_SHORT } from '@/domain/budget';
+import { dayMonth, dayPlan, isWorkDay, nextPayday, parseISODate, prettyDate, WEEKDAY_LONG, WEEKDAY_SHORT } from '@/domain/budget';
+import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import { DateTile, EntryRow, LinkText, PendingBanner } from '@/features/core/components';
 import { billsInCycle, cycleSummary, editRoute, entriesOn, greeting, lowMoney, overPlan, planTotalsEmpty } from '@/features/core/helpers';
@@ -22,7 +23,8 @@ export default function Today() {
   const entries = useStore((s) => s.entries);
   const seenShareHowTo = useStore((s) => s.seenShareHowTo);
 
-  const plan = useMemo(() => dayPlan(profile, entries), [profile, entries]);
+  const today = useToday();
+  const plan = useMemo(() => dayPlan(profile, entries, today), [profile, entries, today]);
   const cycle = cycleSummary(plan);
   const bills = useMemo(() => billsInCycle(profile, plan), [profile, plan]);
   const todays = useMemo(() => entriesOn(entries, plan.date), [entries, plan.date]);
@@ -34,9 +36,7 @@ export default function Today() {
   const d = parseISODate(plan.date);
   const work = isWorkDay(profile, plan.date);
   const over = plan.status === 'over';
-  const dateLine = `${WEEKDAY_LONG[d.getDay()]}, ${d.getDate()} ${MONTH_SHORT[d.getMonth()]} · ${
-    over ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : work ? 'office day' : 'weekend day'
-  }`;
+  const dateLine = `${WEEKDAY_LONG[d.getDay()]}, ${dayMonth(d)} · ${work ? 'work day' : 'day off'}`;
   const name = profile.name.trim();
   const usedPct = plan.limit > 0 ? Math.round((plan.spentToday / plan.limit) * 100) : plan.spentToday > 0 ? 100 : 0;
   const st = STATUS[plan.status];
@@ -54,15 +54,6 @@ export default function Today() {
           </T>
           <T v="h2">{name ? `${greeting(now)}, ${name}` : greeting(now)}</T>
         </View>
-        {!over ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Reminders"
-            onPress={() => router.push('/settings')}
-            style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="bell" size={20} />
-          </Pressable>
-        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Profile and settings"
@@ -97,7 +88,7 @@ export default function Today() {
                 {over ? 'OVER TODAY BY' : 'LEFT TODAY'}
               </T>
               <T v="number" color={over ? C.coral : C.onDark} style={{ fontSize: 40, lineHeight: 44 }} adjustsFontSizeToFit numberOfLines={1}>
-                {fmt(plan.left, cur)}
+                {fmt(Math.abs(plan.left), cur)}
               </T>
               <Pill label={st.label} bg={st.bg} fg={st.fg} style={{ marginTop: 6 }} />
             </View>
@@ -150,12 +141,12 @@ export default function Today() {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <NewLimit label={`Tomorrow (${WEEKDAY_SHORT[parseISODate(newPlan.tomorrow).getDay()]})`} now={newPlan.tomorrowNow} was={newPlan.tomorrowWas} cur={cur} />
             {newPlan.other ? (
-              <NewLimit label={newPlan.otherIsWork ? 'Next office day' : 'Next weekend day'} now={newPlan.otherNow} was={newPlan.otherWas} cur={cur} />
+              <NewLimit label={newPlan.otherIsWork ? 'Next work day' : 'Next day off'} now={newPlan.otherNow} was={newPlan.otherWas} cur={cur} />
             ) : null}
           </View>
           <T v="small" color={C.inkMuted} style={{ fontSize: 14, lineHeight: 21 }}>
             {`The extra ${fmt(newPlan.over, cur)} is spread over the ${newPlan.daysLeft} ${newPlan.daysLeft === 1 ? 'day' : 'days'} left${
-              newPlan.lessPerWorkDay > 0 ? `, about ${fmt(newPlan.lessPerWorkDay, cur)} less on an office day` : ''
+              newPlan.lessPerWorkDay > 0 ? `, about ${fmt(newPlan.lessPerWorkDay, cur)} less on a work day` : ''
             }. Your bills and savings are untouched.`}
           </T>
           <Button small label="Got it" onPress={() => actions.updateProfile({ overAckDate: plan.date })} />
@@ -174,7 +165,7 @@ export default function Today() {
           <T v="h2">
             {fmt(cycle.left, cur)}{' '}
             <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodyMed }}>
-              {`left of ${fmt(plan.flexibleTotal, cur)} · ${plan.daysLeft - 1} days`}
+              {`left${cycle.left > plan.flexibleTotal ? '' : ` of ${fmt(plan.flexibleTotal, cur)}`} · ${plan.daysLeft - 1} ${plan.daysLeft === 2 ? 'day' : 'days'} after today`}
             </T>
           </T>
           <ThinBar value={cycle.fraction} />
@@ -188,7 +179,7 @@ export default function Today() {
             <T v="h2">
               {fmt(cycle.left, cur)}{' '}
               <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodyMed }}>
-                {`left of ${fmt(plan.flexibleTotal, cur)}`}
+                {cycle.left > plan.flexibleTotal ? 'left to spend' : `left of ${fmt(plan.flexibleTotal, cur)}`}
               </T>
             </T>
             <ThinBar value={cycle.fraction} />
@@ -233,7 +224,7 @@ export default function Today() {
       ) : null}
 
       {/* Next bill */}
-      {!over && nextBill ? (
+      {nextBill ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/plan')}
@@ -262,8 +253,7 @@ export default function Today() {
       ) : null}
 
       {/* Today's spends */}
-      {!over ? (
-        <View style={{ gap: 4 }}>
+      <View style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T v="h3" style={{ fontFamily: F.display }}>
               Today
@@ -277,8 +267,7 @@ export default function Today() {
               Nothing logged today yet. Tap + to add a spend.
             </T>
           )}
-        </View>
-      ) : null}
+      </View>
     </Screen>
   );
 }

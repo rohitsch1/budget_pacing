@@ -2,14 +2,15 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { File } from 'expo-file-system';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 
 import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Header, Icon, Pill, Screen, T } from '@/components/ui';
-import { fmt, SYMBOL } from '@/domain/money';
+import { cleanDecimal, fmt, SYMBOL } from '@/domain/money';
+import { loanWords } from '@/domain/words';
 import type { PendingImport } from '@/domain/types';
 import { finishSession, impactOf, localNowISO, mergeIntoExisting, runPipeline, saveFromSession } from '@/features/capture/pipeline';
-import { matchPlanned } from '@/features/capture/planned';
+import { matchPlanned, plannedHint, suggestPlanned } from '@/features/capture/planned';
 import { getSession, patchSession, type CaptureSession } from '@/features/capture/session';
 import { CategoryPicker, goHome, PlannedToggle, Thumb, whenLabel } from '@/features/capture/ui';
 import { actions, getState, useStore } from '@/store';
@@ -135,8 +136,8 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
   const home = parseFloat(homeAmount.replace(/,/g, '')) || 0;
   // what is stored / counted: the home-currency amount when the receipt is in another currency
   const saveAmount = foreign ? home : n;
-  const match = saveAmount ? matchPlanned(profile, saveAmount, payee) : null;
-  const planned = plannedChoice ?? (category === 'Bills' || !!match);
+  const match = saveAmount ? matchPlanned(profile, saveAmount, payee, category) : null;
+  const planned = plannedChoice ?? suggestPlanned(profile, saveAmount, payee, category);
   void entries;
   const { after } = impactOf({ kind: 'expense', amount: saveAmount, at, countsToBudget: !planned });
 
@@ -190,7 +191,7 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
           <TextInput
             autoFocus
             value={amount}
-            onChangeText={(t) => setAmount(t.replace(/[^0-9.]/g, ''))}
+            onChangeText={(t) => setAmount(cleanDecimal(t))}
             onBlur={() => setEditing(null)}
             keyboardType="decimal-pad"
             accessibilityLabel="Amount"
@@ -223,7 +224,7 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
             </T>
             <TextInput
               value={homeAmount}
-              onChangeText={(t) => setHomeAmount(t.replace(/[^0-9.]/g, ''))}
+              onChangeText={(t) => setHomeAmount(cleanDecimal(t))}
               keyboardType="decimal-pad"
               placeholder={`Amount in ${currency}`}
               placeholderTextColor={C.inkFaint}
@@ -307,7 +308,7 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
                 accessibilityLabel={`Edit ${r.l}`}
                 hitSlop={6}
                 onPress={() => setEditing(editing === r.k ? null : r.k)}
-                style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="edit" size={16} color={C.inkMuted} />
               </Pressable>
               )}
@@ -339,7 +340,7 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
       <PlannedToggle
         value={planned}
         onChange={setPlannedChoice}
-        hint={match ? `Matches your ${match.kind === 'emi' ? 'EMI' : 'bill'} “${match.name}” (${fmt(match.amount, currency)}). Won't count toward today.` : null}
+        hint={plannedHint(profile, match, planned, category, match?.kind === 'emi' ? loanWords(profile.region).one : 'bill', match ? fmt(match.amount, currency) : '')}
       />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
@@ -357,12 +358,21 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
 
       <Pressable
         accessibilityRole="button"
-        onPress={() => {
-          finishSession(session.id);
-          goHome();
-        }}
-        style={{ alignSelf: 'center', padding: 6 }}>
-        <T v="caption" color={C.inkFaint}>
+        onPress={() =>
+          Alert.alert('Discard this receipt?', "It won't be added to your spending.", [
+            { text: 'Keep', style: 'cancel' },
+            {
+              text: 'Discard',
+              style: 'destructive',
+              onPress: () => {
+                finishSession(session.id);
+                goHome();
+              },
+            },
+          ])
+        }
+        style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+        <T v="small" color={C.coralInk} style={{ fontFamily: F.bodySemi }}>
           Discard this receipt
         </T>
       </Pressable>

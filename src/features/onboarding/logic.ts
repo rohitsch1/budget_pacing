@@ -16,7 +16,7 @@ export function onThe(day: number): string {
 
 /** Amount without the currency symbol, e.g. "1,00,000" */
 export function fmtBare(value: number, currency: CurrencyCode): string {
-  return fmt(value, currency, { decimals: false }).slice(SYMBOL[currency].length);
+  return fmt(value, currency).slice(SYMBOL[currency].length);
 }
 
 export const sumAmounts = (xs: { amount: number }[]) => xs.reduce((a, x) => a + (Number(x.amount) || 0), 0);
@@ -55,22 +55,22 @@ export interface CountryInfo {
   code: string;
   name: string;
   region: Region;
-  date: string; // sample date format
   apps: string;
 }
 
 export const COUNTRIES: CountryInfo[] = [
-  { code: 'IN', name: 'India', region: 'IN', date: '15/11/2026', apps: 'UPI apps, Paytm' },
-  { code: 'US', name: 'United States', region: 'US', date: '11/15/2026', apps: 'Venmo, Cash App, PayPal' },
-  { code: 'GB', name: 'United Kingdom', region: 'OTHER', date: '15/11/2026', apps: 'Banking apps, PayPal' },
-  { code: 'AE', name: 'United Arab Emirates', region: 'OTHER', date: '15/11/2026', apps: 'Banking apps, Apple Pay' },
-  { code: 'SG', name: 'Singapore', region: 'OTHER', date: '15/11/2026', apps: 'PayNow, PayLah!, GrabPay' },
-  { code: 'CA', name: 'Canada', region: 'OTHER', date: '2026-11-15', apps: 'Interac, PayPal' },
-  { code: 'AU', name: 'Australia', region: 'OTHER', date: '15/11/2026', apps: 'PayID, PayPal' },
-  { code: 'DE', name: 'Germany', region: 'OTHER', date: '15.11.2026', apps: 'Banking apps, PayPal' },
-  { code: 'FR', name: 'France', region: 'OTHER', date: '15/11/2026', apps: 'Banking apps, Lydia, PayPal' },
-  { code: 'NL', name: 'Netherlands', region: 'OTHER', date: '15-11-2026', apps: 'Tikkie, iDEAL, PayPal' },
-  { code: 'IE', name: 'Ireland', region: 'OTHER', date: '15/11/2026', apps: 'Revolut, banking apps' },
+  { code: 'IN', name: 'India', region: 'IN', apps: 'UPI apps, Paytm' },
+  { code: 'US', name: 'United States', region: 'US', apps: 'Venmo, Cash App, PayPal' },
+  { code: 'GB', name: 'United Kingdom', region: 'OTHER', apps: 'Banking apps, PayPal' },
+  { code: 'AE', name: 'United Arab Emirates', region: 'OTHER', apps: 'Banking apps, Apple Pay' },
+  { code: 'SG', name: 'Singapore', region: 'OTHER', apps: 'PayNow, PayLah!, GrabPay' },
+  { code: 'CA', name: 'Canada', region: 'OTHER', apps: 'Interac, PayPal' },
+  { code: 'AU', name: 'Australia', region: 'OTHER', apps: 'PayID, PayPal' },
+  { code: 'DE', name: 'Germany', region: 'OTHER', apps: 'Banking apps, PayPal' },
+  { code: 'FR', name: 'France', region: 'OTHER', apps: 'Banking apps, Lydia, PayPal' },
+  { code: 'NL', name: 'Netherlands', region: 'OTHER', apps: 'Tikkie, iDEAL, PayPal' },
+  { code: 'IE', name: 'Ireland', region: 'OTHER', apps: 'Banking apps, PayPal' },
+  { code: '…', name: 'Somewhere else', region: 'OTHER', apps: 'Banking apps, PayPal' },
 ];
 
 /** Count work days / days off in a date range (inclusive). */

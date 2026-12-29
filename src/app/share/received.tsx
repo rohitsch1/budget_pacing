@@ -10,6 +10,7 @@ import type { Entry, EntryKind } from '@/domain/types';
 import { finishSession, impactOf, refundCandidates, saveFromSession } from '@/features/capture/pipeline';
 import { getSession } from '@/features/capture/session';
 import { goHome, whenLabel } from '@/features/capture/ui';
+import { AmountInput } from '@/features/onboarding/kit';
 import { useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
@@ -25,7 +26,9 @@ export default function ShareReceived() {
   const { sid } = useLocalSearchParams<{ sid?: string }>();
   const session = getSession(sid);
   const entries = useStore((s) => s.entries);
-  const [pick, setPick] = useState<Pick>('back');
+  const [pick, setPick] = useState<Pick | null>(null);
+  const home = useStore((s) => s.profile.currency);
+  const [homeAmount, setHomeAmount] = useState<number | null>(null);
   const [refundOf, setRefundOf] = useState<Entry | null>(null);
 
   if (!session || session.parsed.amount === null) {
@@ -40,14 +43,17 @@ export default function ShareReceived() {
   }
 
   const p = session.parsed;
-  const amount = p.amount as number;
-  const cur = p.currency;
+  // Another currency: budget with what actually reached the user's account, in their own money.
+  const foreign = p.currency !== home;
+  const amount = foreign ? (homeAmount ?? 0) : (p.amount as number);
+  const cur = home;
   const money = fmt(amount, cur);
+  const needAmount = foreign && !amount && pick !== 'skip';
   const incoming = p.direction === 'in';
   const kind: EntryKind = pick === 'refund' ? 'refund' : pick === 'income' ? 'income' : 'payback';
   // a refund of a planned bill/EMI stays out of the daily limit, like the purchase did
   const counts = pick === 'refund' && refundOf ? refundOf.countsToBudget : true;
-  const { before, after } = impactOf(pick === 'skip' ? null : { kind, amount, at: p.at, countsToBudget: counts });
+  const { before, after } = impactOf(!pick || pick === 'skip' ? null : { kind, amount, at: p.at, countsToBudget: counts });
   const perDay = after.perWorkDay - before.perWorkDay;
 
   const recent = refundCandidates(entries, amount, p.at);
@@ -74,12 +80,22 @@ export default function ShareReceived() {
       impact = `Recorded as income. It adds to what you can spend this month: today becomes ${fmt(after.left, cur)} left.`;
       cta = 'Add as income';
       break;
+    case null:
+      impact = 'Pick one above to see what it does to today.';
+      cta = 'Pick what it was';
+      break;
     default:
       impact = 'Nothing changes. Pace forgets this screenshot.';
       cta = 'Done';
   }
 
+  if (pick && needAmount) {
+    impact = `Enter the amount in ${home} to see what it does to today.`;
+    cta = `Enter the amount in ${home}`;
+  }
+
   const done = () => {
+    if (!pick || needAmount) return;
     if (pick === 'skip') {
       finishSession(session.id);
       goHome();
@@ -89,6 +105,7 @@ export default function ShareReceived() {
     saveFromSession(session.id, {
       kind,
       amount,
+      currency: home,
       category: pick === 'refund' && refundOf ? refundOf.category : 'Income',
       note: pick === 'refund' && refundOf ? `Refund · ${refundOf.payee || refundOf.note || refundOf.category}` : undefined,
       refundOf: pick === 'refund' && refundOf ? refundOf.id : undefined,
@@ -103,7 +120,7 @@ export default function ShareReceived() {
     .join(' · ');
 
   return (
-    <Screen scroll footer={<Button label={cta} disabled={pick === 'refund' && !refundOf && recent.length > 0} onPress={done} />}>
+    <Screen scroll footer={<Button label={cta} disabled={!pick || needAmount || (pick === 'refund' && !refundOf && recent.length > 0)} onPress={done} />}>
       <Header close title="Shared to Pace" onBack={goHome} />
 
       <Animated.View entering={FadeInDown.duration(400)} style={{ backgroundColor: C.mintSoft, borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -117,7 +134,7 @@ export default function ShareReceived() {
             {`${incoming ? 'RECEIVED' : 'NOT SPENDING'}${p.app ? ' · ' + p.app.toUpperCase() : ''}`}
           </T>
           <T v="h1" style={{ fontSize: 32, lineHeight: 36 }}>
-            {fmt(amount, cur, { sign: true })}
+            {fmt(p.amount as number, p.currency, { sign: true })}
           </T>
           <T v="small" color="#33544A">
             {meta}
@@ -155,6 +172,13 @@ export default function ShareReceived() {
           );
         })}
       </View>
+
+      {foreign && pick && pick !== 'skip' ? (
+        <View style={{ gap: 6 }}>
+          <T v="small" color={C.inkMuted}>{`This is in ${p.currency}, your budget is in ${home}. How much was it in ${home}?`}</T>
+          <AmountInput label={`Amount in ${home}`} value={homeAmount} onChange={setHomeAmount} currency={home} />
+        </View>
+      ) : null}
 
       {pick === 'refund' && recent.length ? (
         <View style={{ gap: 6 }}>

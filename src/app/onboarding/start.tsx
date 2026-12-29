@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { Button, T } from '@/components/ui';
 import { dayPlan, prettyDate, todayISO } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import type { Debt } from '@/domain/types';
 import { getDraft, updateDraft, useDraft } from '@/features/onboarding/draft';
-import { AddChip, AmountInput, Bubble, LinkButton, ObScaffold, Reply, Segmented, SkipLink, TextField, useObFlow } from '@/features/onboarding/kit';
-import { stillDueThisCycle } from '@/features/onboarding/logic';
+import { AddChip, AmountInput, Bubble, LinkButton, NextButton, ObScaffold, Reply, Segmented, SkipLink, TextField, useObFlow } from '@/features/onboarding/kit';
+import { fmtBare, stillDueThisCycle } from '@/features/onboarding/logic';
 import { actions, getState, newId, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
@@ -55,12 +55,21 @@ export default function Start() {
   const placeholder = flow.isEdit ? current.remaining : fresh.remaining;
 
   const addDebt = () => {
-    if (!amt) return;
-    actions.updateProfile({ debts: [...debts, { id: newId('debt'), label: who.trim() || 'Someone', amount: amt, dir }] });
+    if (!amt || !who.trim()) return;
+    actions.updateProfile({ debts: [...debts, { id: newId('debt'), label: who.trim(), amount: amt, dir }] });
+    closeDebt();
+  };
+  const closeDebt = () => {
     setAdding(false);
     setWho('');
     setAmt(null);
   };
+  const removeDebt = (d: Debt) =>
+    Alert.alert('Remove this?', `${d.label}, ${fmt(d.amount, cur)}`, [
+      { text: 'Keep', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => actions.updateProfile({ debts: debts.filter((x) => x.id !== d.id) }) },
+    ]);
+  const inHand = (draft.bank ?? 0) + (draft.cash ?? 0);
 
   const save = () => {
     if (touched && left != null) actions.updateProfile({ start: { date: today, flexibleLeft: left, auto: false } });
@@ -68,7 +77,7 @@ export default function Start() {
     flow.go();
   };
 
-  const useFullPlan = () => {
+  const fullPlan = () => {
     setLeft(null);
     setCleared(true);
   };
@@ -88,10 +97,10 @@ export default function Start() {
     <ObScaffold
       chapter="YOUR CUSHION"
       right={flow.isEdit ? null : <SkipLink label="Skip" onPress={flow.skip} />}
-      footer={<Button label={flow.label('Build my plan')} onPress={save} />}>
-      <Bubble>Last question, all optional. Where do you stand right now? It helps me check the plan is realistic, especially when payday is far away.</Bubble>
+      reveal={String(adding)} footer={<NextButton label={flow.label('Build my plan')} missing={adding ? 'Finish or cancel the amount you started' : null} onPress={save} />}>
+      <Bubble>Last step, and everything here is optional. Where do you stand right now? It helps me check the plan is realistic, especially when payday is far away.</Bubble>
 
-      {field('In your bank account', draft.bank, (v) => updateDraft({ bank: v }))}
+      <View style={{ flexDirection: 'row' }}>{field('In your bank account', draft.bank, (v) => updateDraft({ bank: v }))}</View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {field('Cash in hand', draft.cash, (v) => updateDraft({ cash: v }))}
         {field('Savings so far', profile.savedSoFar || null, (v) => actions.updateProfile({ savedSoFar: v ?? 0 }))}
@@ -107,7 +116,7 @@ export default function Start() {
               key={d.id}
               accessibilityRole="button"
               accessibilityHint="Removes this"
-              onPress={() => actions.updateProfile({ debts: debts.filter((x) => x.id !== d.id) })}
+              onPress={() => removeDebt(d)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: d.dir === 'owe' ? C.coralSoft : C.okSoft }}>
               <T v="small" color={d.dir === 'owe' ? C.coralInk : C.ok} style={{ fontFamily: F.bodySemi }}>
                 {d.dir === 'owe' ? `I owe ${d.label} ${fmt(d.amount, cur)}` : `${d.label} owes me ${fmt(d.amount, cur)}`}
@@ -137,8 +146,8 @@ export default function Start() {
             <TextField label="Who" value={who} onChange={setWho} placeholder="Name" />
             <AmountInput label="Amount" value={amt} onChange={setAmt} currency={cur} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button small kind="secondary" label="Cancel" onPress={() => setAdding(false)} style={{ flex: 1 }} />
-              <Button small label="Add" disabled={!amt} onPress={addDebt} style={{ flex: 1 }} />
+              <Button small kind="secondary" label="Cancel" onPress={closeDebt} style={{ flex: 1 }} />
+              <Button small label="Add" disabled={!amt || !who.trim()} onPress={addDebt} style={{ flex: 1 }} />
             </View>
           </View>
         ) : null}
@@ -149,11 +158,21 @@ export default function Start() {
           <T v="bodySemi">Left for day-to-day until payday</T>
           <T v="small" color={C.inkMuted}>
             {flow.isEdit
-              ? `Your cycle ends ${prettyDate(fresh.cycle.end)}. If your real balance differs from Pace, type what's really left for day-to-day spending and I'll start from today with that.`
+              ? `Your cycle ends ${prettyDate(fresh.cycle.end)}. If your real balance doesn't match, type what's really left for day-to-day spending and I'll start from today with that.`
               : `You're joining part-way through this pay cycle (it ends ${prettyDate(fresh.cycle.end)}). If you've already spent some of this month's money, tell me what's really left and I'll start from there.`}
           </T>
-          <AmountInput label="Left for day-to-day until payday" value={left} onChange={setLeft} currency={cur} placeholder={fmt(Math.max(0, placeholder), cur).replace(/^\D+/, '')} />
-          {haveCash && suggestion !== left ? (
+          <AmountInput label="Left for day-to-day until payday" value={left} onChange={setLeft} currency={cur} placeholder={fmtBare(Math.max(0, placeholder), cur)} />
+          {left != null && haveCash && left > inHand ? (
+            <T v="small" color={C.amberInk}>
+              {`That's more than the ${fmt(inHand, cur)} you have in bank and cash. Worth a second look.`}
+            </T>
+          ) : null}
+          {haveCash && suggestion <= 0 ? (
+            <T v="small" color={C.amberInk}>
+              {`You have ${fmt(inHand, cur)} now, and ${fmt(due + owe, cur)} is still due before payday. If more money is coming in before then, type what you'll have left to spend.`}
+            </T>
+          ) : null}
+          {haveCash && suggestion > 0 && suggestion !== left ? (
             <LinkButton
               label={`Use ${fmt(suggestion, cur)} (bank + cash − ${fmt(due + owe, cur)} still due)`}
               onPress={() => {
@@ -162,7 +181,7 @@ export default function Start() {
               }}
             />
           ) : null}
-          {hasManualStart ? <LinkButton label="Use my full plan instead" onPress={useFullPlan} /> : null}
+          {hasManualStart ? <LinkButton label="Use my full plan instead" onPress={fullPlan} /> : null}
           {flow.isEdit ? (
             <T v="caption" color={C.inkMuted}>
               {profile.start && !cleared

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { Bar, Button, Card, Header, Icon, Screen, T } from '@/components/ui';
-import { addDays, goalMonthly, prettyDate, todayISO } from '@/domain/budget';
+import { addDays, goalMonthly, prettyDate } from '@/domain/budget';
+import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import type { CurrencyCode, Goal } from '@/domain/types';
 import { LinkText, ListCard } from '@/features/core/components';
@@ -18,7 +19,7 @@ export default function Goals() {
   const goals = useStore((s) => s.profile.goals ?? []);
   const cur = useStore((s) => s.profile.currency);
   const [editing, setEditing] = useState<string | null>(null); // goal id or 'new'
-  const today = todayISO();
+  const today = useToday();
   const monthly = goals.reduce((a, g) => a + goalMonthly(g, today), 0);
 
   return (
@@ -35,7 +36,7 @@ export default function Goals() {
         <T v="small" color={C.onDarkMuted}>
           {goals.length
             ? 'Kept out of your daily limit, like savings, so each goal is ready by its date.'
-            : 'Saving up for a phone, a trip or a festival? Add it and Pace works out how much to put aside each month.'}
+            : 'Saving up for a phone, a trip or the holidays? Add it and Pace works out how much to put aside each month.'}
         </T>
       </Card>
 
@@ -59,7 +60,7 @@ export default function Goals() {
 function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onEdit: () => void }) {
   const [adding, setAdding] = useState(false);
   const [amt, setAmt] = useState<number | null>(null);
-  const today = todayISO();
+  const today = useToday();
   const per = goalMonthly(g, today);
   const done = g.saved >= g.amount;
   const late = !done && g.targetDate < today;
@@ -87,10 +88,10 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
             {`By ${prettyDate(g.targetDate)}`}
           </T>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${g.name}`} hitSlop={8} onPress={onEdit}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${g.name}`} hitSlop={13} onPress={onEdit}>
           <Icon name="edit" size={18} color={C.link} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${g.name}`} hitSlop={8} onPress={remove}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${g.name}`} hitSlop={13} onPress={remove}>
           <Icon name="trash" size={18} color={C.coralInk} />
         </Pressable>
       </View>
@@ -107,7 +108,7 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
         <View style={{ gap: 8 }}>
           <AmountInput label={`Add money to ${g.name}`} value={amt} onChange={setAmt} currency={cur} autoFocus />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button small kind="secondary" label="Cancel" onPress={() => setAdding(false)} style={{ flex: 1 }} />
+            <Button small kind="secondary" label="Cancel" onPress={() => { setAdding(false); setAmt(null); }} style={{ flex: 1 }} />
             <Button small label="Add" disabled={!amt} onPress={addMoney} style={{ flex: 1 }} />
           </View>
         </View>
@@ -119,12 +120,13 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
 }
 
 function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDone: () => void }) {
-  const today = todayISO();
+  const today = useToday();
   const [name, setName] = useState(goal?.name ?? '');
   const [amount, setAmount] = useState<number | null>(goal?.amount ?? null);
   const [saved, setSaved] = useState<number | null>(goal?.saved || null);
   const [date, setDate] = useState<string>(goal?.targetDate ?? addDays(today, 180));
-  const ok = name.trim().length > 0 && !!amount;
+  const full = !!amount && (saved ?? 0) >= amount;
+  const ok = name.trim().length > 0 && !!amount && (full || date > today);
   const preview: Goal = { id: 'x', name, amount: amount ?? 0, saved: saved ?? 0, targetDate: date, createdAt: today };
 
   const save = () => {
@@ -145,7 +147,7 @@ function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDon
   return (
     <ListCard style={{ paddingVertical: 14, gap: 10, borderColor: C.harbor }}>
       <T v="bodySemi">{goal ? 'Edit goal' : 'New goal'}</T>
-      <TextField label="Goal name" value={name} onChange={setName} placeholder="e.g. New phone, Goa trip" autoFocus={!goal} />
+      <TextField label="Goal name" value={name} onChange={setName} placeholder="e.g. New phone, summer trip" autoFocus={!goal} />
       <View style={{ gap: 4 }}>
         <T v="caption" color={C.inkMuted}>
           How much it costs
@@ -159,11 +161,15 @@ function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDon
         <AmountInput label="Already saved" value={saved} onChange={setSaved} currency={cur} />
       </View>
       <DateField label="Needed by" value={date} onChange={setDate} minimumDate={addDays(today, 1)} />
-      {ok ? (
+      {!ok ? (
+        <T v="small" color={C.inkMuted}>
+          {!name.trim() ? 'Give the goal a name' : !amount ? 'Enter how much it costs' : 'Pick a date after today'}
+        </T>
+      ) : (
         <T v="small" color={C.inkMuted}>
           {goalMonthly(preview, today) > 0 ? `Pace will set aside ${fmt(goalMonthly(preview, today), cur)} a month for this.` : 'Already fully saved.'}
         </T>
-      ) : null}
+      )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button small kind="secondary" label="Cancel" onPress={onDone} style={{ flex: 1 }} />
         <Button small label={goal ? 'Save' : 'Add goal'} disabled={!ok} onPress={save} style={{ flex: 1 }} />

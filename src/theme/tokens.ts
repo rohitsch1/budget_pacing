@@ -70,7 +70,7 @@ const EXTRA_CAT = [
 export function catStyle(name: string): { bg: string; fg: string; i: string } {
   const known = (CAT as Record<string, { bg: string; fg: string; i: string }>)[name];
   if (known) return known;
-  if (name === 'Income') return { bg: '#DDF3EC', fg: '#0B6B4F', i: '+₹' };
+  if (name === 'Income') return { bg: '#DDF3EC', fg: '#0B6B4F', i: '+' };
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const c = EXTRA_CAT[h % EXTRA_CAT.length];

@@ -45,6 +45,7 @@ function TabBar({ state, navigate }: { state: { index: number; routes: { name: s
         accessibilityState={{ selected: on }}
         accessibilityLabel={t.label}
         onPress={() => navigate(t.name)}
+        hitSlop={{ top: 8, bottom: 8 }}
         style={{ alignItems: 'center', gap: 4, minWidth: 64 }}>
         <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 999, backgroundColor: on ? C.mintSoft : 'transparent' }}>
           <Icon name={t.icon} color={on ? C.ink : C.inkMuted} />

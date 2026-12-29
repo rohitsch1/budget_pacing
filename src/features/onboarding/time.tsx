@@ -34,7 +34,7 @@ const WEB_PRESETS = ['07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '12:3
 
 function LinkLabel({ label, onPress, a11y }: { label: string; onPress: () => void; a11y: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
       <T v="caption" color={C.link} style={{ fontFamily: F.bodySemi }}>
         {label}
       </T>
@@ -92,7 +92,9 @@ export function DateField({
   maximumDate?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const iso = value || todayISO();
+  // The picker can't open on a day outside its own limits.
+  const wanted = value || todayISO();
+  const iso = minimumDate && wanted < minimumDate ? minimumDate : maximumDate && wanted > maximumDate ? maximumDate : wanted;
   const min = minimumDate ? parseISODate(minimumDate) : undefined;
   const max = maximumDate ? parseISODate(maximumDate) : undefined;
 
@@ -117,7 +119,7 @@ export function DateField({
     <View style={{ gap: 6 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${value ? prettyDate(iso) : 'not set'}`}
+        accessibilityLabel={`${label}: ${value ? prettyDate(wanted) : 'not set'}`}
         onPress={press}
         style={({ pressed }) => ({
           flexDirection: 'row',
@@ -135,7 +137,7 @@ export function DateField({
           {label}
         </T>
         <T v="bodySemi" color={value ? C.ink : C.inkDisabled} style={{ fontSize: 15 }}>
-          {value ? prettyDate(iso) : 'Pick a date'}
+          {value ? prettyDate(wanted) : 'Pick a date'}
         </T>
       </Pressable>
       {open && Platform.OS === 'ios' ? (

@@ -175,19 +175,19 @@ export function buildInsights(p: Profile, entries: Entry[], plan: DayPlan, today
         body: soFar,
       });
     } else if (Math.abs(diff) < 1) {
-      cards.push({ id: 'pace', kicker: 'WORTH KNOWING', title: `You're right on plan, so office days get ${fmt(now, cur)}.`, body: 'Bills and savings are safe.' });
+      cards.push({ id: 'pace', kicker: 'WORTH KNOWING', title: `You're right on plan, so work days get ${fmt(now, cur)}.`, body: 'Bills and savings are safe.' });
     } else if (diff > 0) {
       cards.push({
         id: 'pace',
         kicker: 'WORTH KNOWING',
-        title: `You're ${fmt(diff, cur)} behind plan, so office-day limits ${now < before ? `dropped from ${fmt(before, cur)} to ${fmt(now, cur)}` : `are ${fmt(now, cur)}`}.`,
+        title: `You're ${fmt(diff, cur)} behind plan, so work-day limits ${now < before ? `dropped from ${fmt(before, cur)} to ${fmt(now, cur)}` : `are ${fmt(now, cur)}`}.`,
         body: `${soFar} Bills and savings are still safe.`,
       });
     } else {
       cards.push({
         id: 'pace',
         kicker: 'WORTH KNOWING',
-        title: `You're ${fmt(-diff, cur)} ahead of plan, so office-day limits ${now > before ? `rose from ${fmt(before, cur)} to ${fmt(now, cur)}` : `are ${fmt(now, cur)}`}.`,
+        title: `You're ${fmt(-diff, cur)} ahead of plan, so work-day limits ${now > before ? `rose from ${fmt(before, cur)} to ${fmt(now, cur)}` : `are ${fmt(now, cur)}`}.`,
         body: `${soFar} Nice pacing.`,
       });
     }
@@ -207,8 +207,8 @@ export function buildInsights(p: Profile, entries: Entry[], plan: DayPlan, today
     cards.push({
       id: 'weekend',
       kicker: 'WEEKENDS',
-      title: `A weekend day costs you about ${fmt(we, cur)}, an office day ${fmt(wd, cur)}.`,
-      body: wd > 0 ? `Weekends run ${(we / wd).toFixed(1)}× office days; your plan allows ${p.weekendWeight || 1.6}×.` : undefined,
+      title: `A day off costs you about ${fmt(we, cur)}, a work day ${fmt(wd, cur)}.`,
+      body: wd > 0 ? `Days off run ${(we / wd).toFixed(1)}× work days; your plan allows ${p.weekendWeight || 1.6}×.` : undefined,
     });
   }
   if (daysCounted > 0) {

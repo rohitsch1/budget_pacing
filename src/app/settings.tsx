@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Linking, Switch, TextInput, View } from 'reac
 import { Card, Header, Icon, Pill, Screen, T } from '@/components/ui';
 import { prettyDate } from '@/domain/budget';
 import { SYMBOL } from '@/domain/money';
+import { loanWords } from '@/domain/words';
 import type { Profile } from '@/domain/types';
 import { applyBackup, exportCsv, pickBackup, shareBackup } from '@/features/backup';
 import { ListCard, Row, SectionLabel } from '@/features/core/components';
@@ -93,7 +94,7 @@ export default function Settings() {
       const when = b.exportedAt ? ` from ${prettyDate(b.exportedAt.slice(0, 10))}` : '';
       Alert.alert(
         'Restore this backup?',
-        `This backup${when} has ${b.entries} ${b.entries === 1 ? 'entry' : 'entries'}. It replaces your current plan and all ${entryCount} entries on this phone. This cannot be undone.`,
+        `This backup${when} has ${b.entries} ${b.entries === 1 ? 'entry' : 'entries'}.${b.skipped ? ` ${b.skipped} damaged ${b.skipped === 1 ? 'entry' : 'entries'} in the file can't be restored.` : ''} It replaces your current plan and everything on this phone (${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}). This cannot be undone.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -152,7 +153,8 @@ export default function Settings() {
             value={name}
             onChangeText={setName}
             onBlur={saveName}
-            onSubmitEditing={saveName}
+            maxLength={30}
+            autoCapitalize="words"
             placeholder="Add your name"
             placeholderTextColor={C.inkFaint}
             returnKeyType="done"
@@ -165,7 +167,7 @@ export default function Settings() {
       <SectionLabel>PACE PLUS</SectionLabel>
       <ListCard>
         <Row
-          label="Pace Plus · free during early access"
+          label="Free during early access"
           sub="Every feature is unlocked while Pace is in early access"
           right={<Pill label="ACTIVE" bg={C.okSoft} fg={C.ok} />}
           onPress={() => router.push('/paywall')}
@@ -175,11 +177,9 @@ export default function Settings() {
 
       <SectionLabel>REGION</SectionLabel>
       <ListCard>
-        <Row label="Country" value={profile.country} onPress={() => router.push({ pathname: '/onboarding/country', params: { edit: '1' } })} />
         <Row
-          label="Currency"
-          sub="New entries use this currency"
-          value={`${profile.currency} · ${SYMBOL[profile.currency].trim()}`}
+          label="Country & currency"
+          value={`${profile.country} · ${profile.currency} ${SYMBOL[profile.currency].trim()}`}
           onPress={() => router.push({ pathname: '/onboarding/country', params: { edit: '1' } })}
           last
         />
@@ -194,7 +194,7 @@ export default function Settings() {
       <ListCard>
         <Row label="Income" onPress={() => router.push(editRoute('income'))} />
         <Row label="Bills & subscriptions" onPress={() => router.push(editRoute('bills'))} />
-        <Row label="EMIs & loans" onPress={() => router.push(editRoute('emi'))} />
+        <Row label={loanWords(profile.region).title} onPress={() => router.push(editRoute('emi'))} />
         <Row label="Routine costs" onPress={() => router.push(editRoute('routine'))} />
         <Row label="Weekly pattern & day extras" onPress={() => router.push(editRoute('week'))} />
         <Row label="Savings" onPress={() => router.push(editRoute('savings'))} />
@@ -244,9 +244,9 @@ export default function Settings() {
           {r.evening ? <TimeChanger label="evening reminder" value={r.eveningAt} onChange={(v) => setReminders({ eveningAt: v })} /> : null}
         </View>
         <Row
-          label="Quiet weekends"
-          sub="No reminders on your days off"
-          right={<Switch accessibilityLabel="Quiet weekends" value={r.quietWeekends} onValueChange={(v) => toggle('quietWeekends', v)} {...switchProps} />}
+          label="Quiet on days off"
+          sub="No reminders when you're not working"
+          right={<Switch accessibilityLabel="Quiet on days off" value={r.quietWeekends} onValueChange={(v) => toggle('quietWeekends', v)} {...switchProps} />}
           last
         />
       </ListCard>

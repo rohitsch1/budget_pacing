@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useIncomingShare, type ResolvedSharePayload, type SharePayload } from 'expo-sharing';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -52,13 +52,13 @@ export default function ShareHandle() {
     }
     handled.current = true;
     if (picked.unsupported) {
-      runPipeline({ source: 'share', fromShareSheet: true }).then((r) => router.replace({ pathname: '/share/unread', params: { sid: r.session.id } }));
+      runPipeline({ source: 'share', fromShareSheet: true }).then((r) => router.replace({ pathname: '/share/unread', params: { sid: r.session.id } })).catch(() => router.replace('/share/unread'));
       return;
     }
     runPipeline({ imageUri: picked.imageUri, text: picked.text, source: 'share', fromShareSheet: true }, { allowQuick: true }).then((r) => {
       if (r.route === 'quick') setResult(r);
       else router.replace({ pathname: r.route, params: { sid: r.session.id } });
-    });
+    }).catch(() => router.replace('/share/unread'));
   }, [isResolving, resolvedSharedPayloads, sharedPayloads, error]);
 
   const close = () => (router.canGoBack() ? router.back() : goHome());
@@ -119,8 +119,8 @@ function QuickSheet({ result }: { result: PipelineResult }) {
   const s = result.session;
   const p = s.parsed;
   const amount = p.amount ?? 0;
-  const suggested = p.category ?? 'Food';
-  const cats = [suggested, ...categoriesFor(getState().profile).filter((c) => c !== suggested)].slice(0, 5);
+  const suggested = p.category ?? '';
+  const cats = [...(suggested ? [suggested] : []), ...categoriesFor(getState().profile).filter((c) => c !== suggested)].slice(0, 6);
   const [cat, setCat] = useState(suggested);
   const { before, after } = impactOf({ kind: 'expense', amount, at: p.at });
   const limit = Math.max(1, before.limit);
@@ -191,19 +191,28 @@ function QuickSheet({ result }: { result: PipelineResult }) {
         </View>
       </View>
 
-      <Button label="Add expense" onPress={add} />
+      <Button label={cat ? 'Add expense' : 'Pick a category'} disabled={!cat} onPress={add} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button small kind="secondary" label="Edit details" style={{ flex: 1 }} onPress={() => router.replace({ pathname: '/import/confirm', params: { sid: s.id } })} />
         <Button small kind="ghost" label="Not spending" style={{ flex: 1 }} onPress={() => router.replace({ pathname: '/share/received', params: { sid: s.id } })} />
       </View>
       <Pressable
         accessibilityRole="button"
-        onPress={() => {
-          finishSession(s.id);
-          goHome();
-        }}
-        style={{ alignSelf: 'center', padding: 4 }}>
-        <T v="caption" color={C.inkFaint}>
+        onPress={() =>
+          Alert.alert('Discard this receipt?', "It won't be added to your spending.", [
+            { text: 'Keep', style: 'cancel' },
+            {
+              text: 'Discard',
+              style: 'destructive',
+              onPress: () => {
+                finishSession(s.id);
+                goHome();
+              },
+            },
+          ])
+        }
+        style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+        <T v="small" color={C.coralInk} style={{ fontFamily: F.bodySemi }}>
           Discard
         </T>
       </Pressable>

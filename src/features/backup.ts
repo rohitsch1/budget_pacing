@@ -9,7 +9,7 @@ import * as Sharing from 'expo-sharing';
 
 import { todayISO } from '@/domain/budget';
 import type { Entry } from '@/domain/types';
-import { actions, getState } from '@/store';
+import { actions, getState, migrate } from '@/store';
 
 const BACKUP_APP = 'pace';
 const BACKUP_VERSION = 1;
@@ -67,6 +67,8 @@ export async function shareBackup(): Promise<void> {
 export interface PickedBackup {
   data: Record<string, unknown>;
   entries: number;
+  /** damaged entries in the file that can't be restored */
+  skipped: number;
   exportedAt: string | null;
 }
 
@@ -85,7 +87,12 @@ export async function pickBackup(): Promise<PickedBackup | null> {
   if (!d || typeof d !== 'object' || !d.profile || typeof d.profile !== 'object' || !Array.isArray(d.entries)) {
     throw new Error('That file is not a Pace backup.');
   }
-  return { data: d, entries: (d.entries as unknown[]).length, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : null };
+  if (typeof d.version === 'number' && d.version > BACKUP_VERSION) {
+    throw new Error('This backup was made by a newer version of the app. Update the app, then restore it.');
+  }
+  // Count only what will really come back, so the confirmation is honest.
+  const usable = migrate(d as Parameters<typeof migrate>[0]).entries.length;
+  return { data: d, entries: usable, skipped: (d.entries as unknown[]).length - usable, exportedAt: typeof d.exportedAt === 'string' ? d.exportedAt : null };
 }
 
 /** Replace all app data with a picked backup. */

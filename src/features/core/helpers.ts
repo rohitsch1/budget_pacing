@@ -10,7 +10,9 @@ import {
   entryDate,
   extrasFor,
   isWorkDay,
-  MONTH_SHORT,
+  clock,
+  dateRange,
+  dayMonth,
   nextDue,
   parseISODate,
   planTotals,
@@ -75,10 +77,10 @@ export function greeting(d = new Date()): string {
   return 'Evening';
 }
 
-/** "11:40" from the entry's local ISO date-time. */
+/** "11:40 am" from the entry's local ISO date-time. */
 export function timeOf(e: Entry): string {
   const t = e.at.slice(11, 16);
-  return /^\d\d:\d\d$/.test(t) ? t : '';
+  return clock(t);
 }
 
 export function entryTitle(e: Entry): string {
@@ -89,13 +91,13 @@ export function entryTitle(e: Entry): string {
 
 function sourceLabel(e: Entry): string {
   if (e.source === 'screenshot' || e.source === 'share') return e.app ? `${e.app} screenshot` : 'screenshot';
-  return e.method || 'manual';
+  return e.method || '';
 }
 
 /** "Food · 11:40 · GPay screenshot" (category optional) */
 export function entryMeta(e: Entry, withCategory = true): string {
   if (e.kind !== 'expense' && e.countsToBudget) return [timeOf(e), 'Added back to budget'].filter(Boolean).join(' · ');
-  const parts = [withCategory ? e.category : '', timeOf(e), sourceLabel(e)];
+  const parts = [withCategory && entryTitle(e) !== e.category ? e.category : '', timeOf(e), sourceLabel(e)];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -105,15 +107,14 @@ export function isMoneyIn(e: Entry): boolean {
 
 export function shortDay(s: ISODate): string {
   const d = parseISODate(s);
-  return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
+  return dayMonth(d);
 }
 
-/** "18 and 25 Nov", "3, 10 and 17 Nov", "30 Nov and 1 Dec" */
+/** "18 Nov and 25 Nov" / "Nov 18 and Nov 25" */
 export function joinDates(dates: ISODate[]): string {
   if (!dates.length) return '';
   const ds = dates.map(parseISODate);
-  const sameMonth = ds.every((d) => d.getMonth() === ds[0].getMonth());
-  const parts = ds.map((d, i) => (sameMonth && i < ds.length - 1 ? String(d.getDate()) : `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`));
+  const parts = ds.map((d) => dayMonth(d));
   if (parts.length === 1) return parts[0];
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
@@ -197,7 +198,7 @@ export function overPlan(p: Profile, entries: Entry[], plan: DayPlan) {
     otherIsWork: !tomorrowWork,
     otherNow: other ? limitOn(other, perNow) : 0,
     otherWas: other ? limitOn(other, perWas) : 0,
-    lessPerWorkDay: Math.round(perWas - perNow),
+    lessPerWorkDay: Math.round(perWas) - Math.round(perNow),
   };
 }
 
@@ -252,7 +253,7 @@ export function lowMoney(p: Profile, entries: Entry[], plan: DayPlan): LowMoney 
   const perDay = plan.daysLeft > 0 ? Math.max(0, Math.round(left / plan.daysLeft)) : 0;
   const base = { perDay, daysLeft: plan.daysLeft };
   if (planTotals(p, plan.date).flexible < 0) {
-    return { ...base, reason: 'plan', title: 'Your bills, EMIs, savings and goals add up to more than your income' };
+    return { ...base, reason: 'plan', title: 'Your bills, loans, savings and goals add up to more than your income' };
   }
   if (left < 0) return { ...base, reason: 'cycle', title: 'This cycle’s spending money has run out' };
   const startShare = dayPlan(p, [], countFrom(p, plan)).perWorkDay;
@@ -287,8 +288,5 @@ export function cyclesWithEntries(p: Profile, entries: Entry[], today: ISODate):
 
 /** "1–30 Nov", "28 Oct – 3 Nov" */
 export function cycleLabel(c: Cycle): string {
-  const a = parseISODate(c.start);
-  const b = parseISODate(c.end);
-  if (a.getMonth() === b.getMonth()) return `${a.getDate()}–${b.getDate()} ${MONTH_SHORT[b.getMonth()]}`;
-  return `${shortDay(c.start)} – ${shortDay(c.end)}`;
+  return dateRange(c.start, c.end);
 }

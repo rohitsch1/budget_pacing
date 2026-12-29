@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import Animated, {
   Easing,
@@ -15,6 +15,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Button, Icon, T } from '@/components/ui';
 import { planTotals } from '@/domain/budget';
 import { fmt } from '@/domain/money';
+import { loanWords } from '@/domain/words';
 import { ObScaffold } from '@/features/onboarding/kit';
 import { cycleInfo } from '@/features/onboarding/logic';
 import { useStore } from '@/store';
@@ -30,8 +31,17 @@ export default function Building() {
   const info = cycleInfo(profile);
   const first = profile.name.trim().split(/\s+/)[0];
 
+  const w = loanWords(profile.region);
+  // The screen moves on by itself and has a button: only the first of the two counts.
+  const left = useRef(false);
+  const next = () => {
+    if (left.current) return;
+    left.current = true;
+    router.replace('/onboarding/summary');
+  };
+
   const steps: string[] = [];
-  if (t.emis) steps.push(`Setting aside ${fmt(t.emis, cur)} for ${profile.emis.length === 1 ? 'your EMI' : `your ${profile.emis.length} EMIs`}`);
+  if (t.emis) steps.push(`Setting aside ${fmt(t.emis, cur)} for ${profile.emis.length === 1 ? `your ${w.one}` : `your ${w.many}`}`);
   if (t.bills) steps.push(`Reserving ${fmt(t.bills, cur)} for ${profile.bills.some((b) => b.name === 'Rent') ? 'rent and bills' : 'your bills'}`);
   if (t.routine) steps.push(`Locking away ${fmt(t.routine, cur)} of monthly routine`);
   if (t.savings) steps.push(`Protecting ${fmt(t.savings, cur)} for future-you`);
@@ -44,7 +54,7 @@ export default function Building() {
 
   useEffect(() => {
     if (finished) {
-      const id = setTimeout(() => router.replace('/onboarding/summary'), reduce ? 400 : 900);
+      const id = setTimeout(next, reduce ? 400 : 900);
       return () => clearTimeout(id);
     }
     const id = setTimeout(() => setDone((d) => d + 1), reduce ? 200 : STEP_MS);
@@ -62,7 +72,7 @@ export default function Building() {
       dark
       back={false}
       gap={28}
-      footer={<Button kind="mint" label="See my plan" disabled={!finished} onPress={() => router.replace('/onboarding/summary')} />}>
+      footer={<Button kind="mint" label="See my plan" disabled={!finished} onPress={next} />}>
       <View style={{ alignItems: 'center', paddingTop: 28 }}>
         <View style={{ width: 150, height: 150 }}>
           <Svg width={150} height={150} viewBox="0 0 112 112">

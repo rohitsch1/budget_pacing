@@ -9,12 +9,12 @@ import { C, F } from '@/theme/tokens';
 const STEPS = [
   {
     t: "We set aside what's already spoken for",
-    s: 'Rent, EMIs, bills and your savings go into a locked box first, so you never spend them by accident.',
+    s: 'Rent, loans, bills and your savings are kept out of your number, so you never spend them by accident.',
     art: 'split' as const,
   },
   {
     t: "What's left becomes one daily number",
-    s: 'Shaped by your real calendar, so weekends and office days each get what they usually need.',
+    s: 'Shaped by your real calendar, so work days and days off each get what they usually need.',
     art: 'week' as const,
   },
   {

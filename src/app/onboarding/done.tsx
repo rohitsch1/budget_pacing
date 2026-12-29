@@ -3,15 +3,15 @@ import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Button, Ring, T } from '@/components/ui';
-import { MONTH_SHORT, WEEKDAY_LONG, dayPlan, withJoinStart, parseISODate } from '@/domain/budget';
+import { WEEKDAY_LONG, dayMonth, dayPlan, isWorkDay, withJoinStart, parseISODate } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import { ObScaffold } from '@/features/onboarding/kit';
 import { actions, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
 const TIPS = [
-  ['Tap ', '+', ' after you spend. Amount first, the rest is optional.'],
-  ['Paid by UPI or an app? Open the receipt, tap ', 'Share → Pace', ", and I'll read it for you."],
+  ['Tap ', '+', ' after you spend. Amount and category, the rest is optional.'],
+  ['Paid with an app? Open the receipt, tap ', 'Share → Pace', ", and I'll read it for you."],
   ['Your number changes each morning. ', '', "That's the plan working, not a mistake."],
 ];
 
@@ -22,7 +22,7 @@ export default function Done() {
   const first = profile.name.trim().split(/\s+/)[0];
   const d = parseISODate(plan.date);
   const toPayday = plan.daysLeft;
-  const kind = plan.weightToday > 1 ? 'a day off' : 'a work day';
+  const kind = isWorkDay(profile, plan.date) ? 'a work day' : 'a day off';
   const sub = plan.extraTodayLabel ? `${kind} + ${plan.extraTodayLabel}` : kind;
   const tips = profile.region === 'IN' ? TIPS : TIPS.map((t, i) => (i === 1 ? ['Paid in an app? Open the receipt, tap ', 'Share → Pace', ", and I'll read it for you."] : t));
 
@@ -35,7 +35,7 @@ export default function Done() {
     <ObScaffold dark back={false} gap={24} footer={<Button kind="mint" label="Go to Today" onPress={go} />}>
       <View style={{ gap: 8, paddingTop: 12 }}>
         <T v="small" color={C.gold} style={{ fontFamily: F.bodySemi }}>
-          {`${WEEKDAY_LONG[d.getDay()]}, ${d.getDate()} ${MONTH_SHORT[d.getMonth()]} · ${toPayday === 1 ? 'payday tomorrow' : `${toPayday} days to payday`}`}
+          {`${WEEKDAY_LONG[d.getDay()]}, ${dayMonth(d)} · ${toPayday === 1 ? 'payday tomorrow' : `${toPayday} days to payday`}`}
         </T>
         <T color={C.onDark} style={{ fontFamily: F.display, fontSize: 30, lineHeight: 35, letterSpacing: -0.6 }}>
           {`You're all set${first ? `, ${first}` : ''}.`}

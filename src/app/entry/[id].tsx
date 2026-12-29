@@ -4,9 +4,11 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, Switch, TextInput, Vi
 
 import { DateTimeField, formatWhen } from '@/components/DateTimeField';
 import { Button, Card, Chip, Header, Screen, T } from '@/components/ui';
-import { fmt, SYMBOL } from '@/domain/money';
+import { cleanDecimal, fmt, SYMBOL } from '@/domain/money';
 import type { Entry, EntryKind } from '@/domain/types';
 import { CategoryPicker } from '@/features/capture/ui';
+import { useLeaveGuard } from '@/features/core/useLeaveGuard';
+import { loanWords } from '@/domain/words';
 import { CatBadge, Row } from '@/features/core/components';
 import { actions, useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
@@ -48,10 +50,11 @@ function Editor({ entry }: { entry: Entry }) {
   const [counts, setCounts] = useState(entry.countsToBudget);
   const refunded = useStore((s) => (entry.refundOf ? s.entries.find((e) => e.id === entry.refundOf) : undefined));
 
-  const parsed = Number(amount.replace(/,/g, ''));
+  const region = useStore((s) => s.profile.region);
+  const parsed = Number(amount);
   const valid = Number.isFinite(parsed) && parsed > 0;
   const dirty =
-    (valid && parsed !== entry.amount) ||
+    parsed !== entry.amount ||
     category !== entry.category ||
     payee.trim() !== (entry.payee ?? '') ||
     note.trim() !== (entry.note ?? '') ||
@@ -64,14 +67,10 @@ function Editor({ entry }: { entry: Entry }) {
     setKind(k);
     // money in shows as Income unless it's a refund of a category; going back to expense needs a real category
     if (k === 'income' || k === 'payback') setCategory('Income');
-    else if (k === 'expense' && category === 'Income') setCategory('Other');
+    else if (category === 'Income') setCategory('Other');
   };
 
-  const save = () => {
-    if (!valid) {
-      Alert.alert('Check the amount', 'Enter an amount greater than zero.');
-      return;
-    }
+  const apply = () => {
     actions.updateEntry(entry.id, {
       amount: Math.round(parsed * 100) / 100,
       category,
@@ -85,7 +84,13 @@ function Editor({ entry }: { entry: Entry }) {
       countsToBudget: counts,
       refundOf: kind === 'refund' ? entry.refundOf : undefined,
     });
+  };
+  const release = useLeaveGuard(() => dirty && valid, apply);
+  const save = () => {
+    release();
+    apply();
     if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
 
   const remove = () => {
@@ -95,6 +100,7 @@ function Editor({ entry }: { entry: Entry }) {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
+          release();
           actions.deleteEntry(entry.id);
           if (router.canGoBack()) router.back();
           else router.replace('/');
@@ -122,7 +128,7 @@ function Editor({ entry }: { entry: Entry }) {
         footer={
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button kind="secondary" label="Delete" onPress={remove} style={{ flex: 1 }} />
-            <Button label="Save" onPress={save} disabled={!dirty} style={{ flex: 2 }} />
+            <Button label={valid ? 'Save' : 'Enter an amount'} onPress={save} disabled={!dirty || !valid} style={{ flex: 2 }} />
           </View>
         }>
         <Header title={KIND_TITLE[kind]} />
@@ -135,10 +141,10 @@ function Editor({ entry }: { entry: Entry }) {
             <TextInput
               accessibilityLabel="Amount"
               value={amount}
-              onChangeText={(t) => setAmount(t.replace(/[^0-9.]/g, ''))}
+              onChangeText={(t) => setAmount(cleanDecimal(t))}
               keyboardType="decimal-pad"
               selectTextOnFocus
-              style={{ fontFamily: F.display, fontSize: 46, color: C.ink, minWidth: 80, paddingVertical: 0 }}
+              style={{ fontFamily: F.display, fontSize: 46, color: C.ink, width: Math.min(270, Math.max(80, amount.length * 30 + 16)), paddingVertical: 0 }}
             />
           </View>
           {kind === 'refund' && entry.refundOf ? (
@@ -177,7 +183,7 @@ function Editor({ entry }: { entry: Entry }) {
         ) : null}
 
         <T v="label" color={C.inkMuted}>
-          PAID TO
+          {kind === 'expense' ? 'PAID TO' : 'FROM'}
         </T>
         <TextInput value={payee} onChangeText={setPayee} placeholder="Merchant or person" placeholderTextColor={C.inkFaint} style={input} />
 
@@ -192,7 +198,7 @@ function Editor({ entry }: { entry: Entry }) {
         <TextInput
           value={method}
           onChangeText={setMethod}
-          placeholder="UPI, Card, Cash…"
+          placeholder={region === 'IN' ? 'UPI, Card, Cash…' : 'Card, Cash, Venmo…'}
           placeholderTextColor={C.inkFaint}
           accessibilityLabel="Payment method"
           style={input}
@@ -201,7 +207,7 @@ function Editor({ entry }: { entry: Entry }) {
         <Card style={{ paddingVertical: 4, gap: 0, borderRadius: R.lg }}>
           <Row
             label="Counts toward daily limit"
-            sub={counts ? undefined : kind === 'expense' ? 'Already in your plan (bill/EMI)' : 'Kept out of your daily limit'}
+            sub={counts ? undefined : kind === 'expense' ? `Already in your plan (${loanWords(region).planned})` : 'Kept out of your daily limit'}
             right={
               <Switch
                 accessibilityLabel="Counts toward daily limit"

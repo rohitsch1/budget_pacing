@@ -3,10 +3,14 @@
  * Tiny external store (no extra deps). Use `useStore(selector)` in components and `actions.*` to mutate.
  */
 import { useSyncExternalStore } from 'react';
+import { getLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
 
-import { toISODate, withJoinStart } from '@/domain/budget';
-import type { Entry, PendingImport, Profile } from '@/domain/types';
+import { setMonthFirst, toISODate, withJoinStart } from '@/domain/budget';
+import { currencyForCountry, SYMBOL } from '@/domain/money';
+import { COUNTRIES } from '@/features/onboarding/logic';
+import { cleanEntries, cleanPending, cleanProfile } from '@/domain/sanitize';
+import type { CurrencyCode, Entry, PendingImport, Profile } from '@/domain/types';
 
 export interface AppState {
   onboarded: boolean;
@@ -46,14 +50,29 @@ export const DEFAULT_PROFILE: Profile = {
 };
 
 const KEY = 'pace.state.v1';
+/** A copy of saved data that could not be read, kept so it is never overwritten. */
+const RESCUE_KEY = 'pace.state.unreadable';
+
+/** Start from the phone's own country; the user confirms it during sign-up. */
+function firstProfile(): Profile {
+  try {
+    const { regionCode, currencyCode } = getLocales()[0];
+    const c = COUNTRIES.find((x) => x.code === regionCode);
+    if (c) return { ...DEFAULT_PROFILE, country: c.name, region: c.region, currency: currencyForCountry(c.name) };
+    const cur = currencyCode as CurrencyCode;
+    return { ...DEFAULT_PROFILE, country: 'Somewhere else', region: 'OTHER', currency: cur in SYMBOL ? cur : 'USD' };
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
 
 function initial(): AppState {
-  return { onboarded: false, profile: DEFAULT_PROFILE, entries: [], pending: [], seenShareHowTo: false };
+  return { onboarded: false, profile: firstProfile(), entries: [], pending: [], seenShareHowTo: false };
 }
 
 /** Fill defaults and upgrade older saved data. Also used when restoring a backup. */
 export function migrate(parsed: Partial<AppState>): AppState {
-  const profile: Profile = { ...DEFAULT_PROFILE, ...(parsed.profile ?? {}), plus: true };
+  const profile = cleanProfile(parsed.profile, DEFAULT_PROFILE);
   // EMIs saved with a fixed "months left" get a real end date so they stop counting when paid off.
   profile.emis = (profile.emis ?? []).map((e) => {
     if (e.endDate || !e.monthsLeft) return e;
@@ -62,33 +81,54 @@ export function migrate(parsed: Partial<AppState>): AppState {
     return { ...e, endDate: toISODate(d) };
   });
   return {
-    ...initial(),
-    ...parsed,
+    onboarded: parsed.onboarded === true,
+    seenShareHowTo: parsed.seenShareHowTo === true,
     profile,
-    entries: Array.isArray(parsed.entries) ? parsed.entries : [],
-    pending: Array.isArray(parsed.pending) ? parsed.pending : [],
+    entries: cleanEntries(parsed.entries, profile.currency),
+    pending: cleanPending(parsed.pending),
   };
 }
 
+export type StorageProblem = 'unreadable' | 'unsaved' | null;
+let problem: StorageProblem = null;
+
 function load(): AppState {
+  let raw: string | null = null;
   try {
-    const raw = Storage.getItemSync(KEY);
+    raw = Storage.getItemSync(KEY);
     if (!raw) return initial();
     return migrate(JSON.parse(raw) as Partial<AppState>);
   } catch {
+    problem = 'unreadable';
+    // Put the damaged copy aside before anything can overwrite it.
+    try {
+      if (raw) Storage.setItemSync(RESCUE_KEY, raw);
+    } catch {
+      // nothing more we can do; the user is told below
+    }
     return initial();
   }
 }
 
 let state: AppState = load();
+setMonthFirst(state.profile.region === 'US');
 const listeners = new Set<() => void>();
 
 function persist() {
+  setMonthFirst(state.profile.region === 'US');
   try {
     Storage.setItemSync(KEY, JSON.stringify(state));
+    if (problem === 'unsaved') problem = null;
   } catch {
-    // storage unavailable — keep in memory
+    problem = 'unsaved'; // the root layout tells the user
   }
+}
+
+export function storageProblem(): StorageProblem {
+  return problem;
+}
+export function clearStorageProblem() {
+  problem = null;
 }
 
 function set(next: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
@@ -148,6 +188,10 @@ export const actions = {
   },
   removePending(id: string) {
     set((s) => ({ pending: s.pending.filter((x) => x.id !== id) }));
+  },
+  /** Rename or merge a category on every entry, in one save. */
+  moveCategory(from: string, to: string) {
+    set((s) => ({ entries: s.entries.map((x) => (x.category === from ? { ...x, category: to } : x)) }));
   },
   markShareHowToSeen() {
     set({ seenShareHowTo: true });

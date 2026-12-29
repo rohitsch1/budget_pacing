@@ -17,7 +17,7 @@ export default function Reminders() {
 
   const rows = [
     { key: 'morning' as const, n: 'Your number each morning', s: `${pretty(r.morningAt)} · “Today you can spend…”`, at: r.morningAt, setAt: (v: string) => set({ morningAt: v }) },
-    { key: 'evening' as const, n: 'End-of-day check-in', s: `${pretty(r.eveningAt)} · “Log today's spends in 5 seconds”`, at: r.eveningAt, setAt: (v: string) => set({ eveningAt: v }) },
+    { key: 'evening' as const, n: 'End-of-day check-in', s: `${pretty(r.eveningAt)} · “Log today's spends, it takes a few seconds”`, at: r.eveningAt, setAt: (v: string) => set({ eveningAt: v }) },
   ];
 
   const nothingOn = !r.morning && !r.evening;
@@ -51,6 +51,7 @@ export default function Reminders() {
 
   return (
     <ObScaffold
+      chapter="REMINDERS"
       footer={
         <>
           <Button label={flow.isEdit ? 'Save' : nothingOn ? 'Continue' : 'Allow notifications'} loading={busy} onPress={nothingOn && !flow.isEdit ? () => router.push('/onboarding/done') : allow} />
@@ -74,12 +75,12 @@ export default function Reminders() {
         ))}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.lineSoft }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <T v="bodySemi">Quiet on weekends</T>
+            <T v="bodySemi">Quiet on days off</T>
             <T v="caption" color={C.inkMuted}>
-              No nudges on your days off
+              No nudges when you&apos;re not working
             </T>
           </View>
-          <Toggle label="Quiet on weekends" on={r.quietWeekends} onChange={(v) => set({ quietWeekends: v })} />
+          <Toggle label="Quiet on days off" on={r.quietWeekends} onChange={(v) => set({ quietWeekends: v })} />
         </View>
       </View>
 

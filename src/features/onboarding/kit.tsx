@@ -4,7 +4,7 @@
  */
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,11 +17,16 @@ import {
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, PaceBubble, T } from '@/components/ui';
-import { SYMBOL } from '@/domain/money';
+import { Button, Icon, PaceBubble, T } from '@/components/ui';
+import { cleanDecimal, SYMBOL } from '@/domain/money';
 import type { CurrencyCode, Weekday } from '@/domain/types';
 import { C, F, R, S } from '@/theme/tokens';
 
+import { useLeaveGuard } from '@/features/core/useLeaveGuard';
+import { actions, getState } from '@/store';
+
+import { getDraft, updateDraft } from './draft';
+import { type Item, itemProblem } from './items';
 import { fmtBare, onThe } from './logic';
 
 // ---------- navigation ----------
@@ -29,10 +34,24 @@ import { fmtBare, onThe } from './logic';
 export function useObFlow(next: Href) {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const isEdit = edit === '1';
+  // Edits apply as you type so the totals on screen stay live; leaving without Save can put the old plan back.
+  const [before] = useState(() => ({ profile: getState().profile, draft: getDraft() }));
+  const release = useLeaveGuard(
+    () => isEdit && JSON.stringify(getState().profile) !== JSON.stringify(before.profile),
+    () => {},
+    () => {
+      actions.updateProfile(before.profile);
+      updateDraft(before.draft);
+    },
+  );
   return {
     isEdit,
     label: (l: string) => (isEdit ? 'Save' : l),
-    go: () => (isEdit ? router.back() : router.push(next)),
+    go: () => {
+      release();
+      if (isEdit) router.back();
+      else router.push(next);
+    },
     skip: () => router.push(next),
   };
 }
@@ -51,6 +70,7 @@ export function ObScaffold({
   footer,
   children,
   gap = 14,
+  reveal,
 }: {
   chapter?: string;
   dark?: boolean;
@@ -59,7 +79,17 @@ export function ObScaffold({
   footer?: ReactNode;
   children: ReactNode;
   gap?: number;
+  /** changes when a new question appears: scrolls it into view */
+  reveal?: string | number;
 }) {
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const shown = useRef(reveal);
+  useEffect(() => {
+    if (shown.current === reveal) return;
+    shown.current = reveal;
+    const t = setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 250);
+    return () => clearTimeout(t);
+  }, [reveal]);
   const insets = useSafeAreaInsets();
   const bg = dark ? C.harbor : C.paper;
   const ink = dark ? C.onDark : C.ink;
@@ -96,6 +126,7 @@ export function ObScaffold({
           <View style={{ height: insets.top + 12 }} />
         )}
         <ScrollView
+          ref={scroller}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: S.gutter, paddingTop: 8, paddingBottom: 24, gap, flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
@@ -120,6 +151,20 @@ export function SkipLink({ onPress, label = 'Skip for now', dark = false }: { on
         {label}
       </T>
     </Pressable>
+  );
+}
+
+/** Primary button that stays off until everything needed is answered, and says what is missing. */
+export function NextButton({ label, onPress, missing }: { label: string; onPress: () => void; missing?: string | null }) {
+  return (
+    <View style={{ gap: 8 }}>
+      {missing ? (
+        <T v="small" color={C.inkMuted} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+          {missing}
+        </T>
+      ) : null}
+      <Button label={label} disabled={!!missing} onPress={onPress} />
+    </View>
   );
 }
 
@@ -159,9 +204,17 @@ export function Question({ children }: { children: ReactNode }) {
 
 // ---------- inputs ----------
 function parseAmount(s: string): number | null {
-  const digits = s.replace(/[^0-9]/g, '');
-  if (!digits) return null;
-  return Math.min(Number(digits), 999999999);
+  const t = cleanDecimal(s);
+  return t ? Number(t) : null;
+}
+
+/** Group the whole part while keeping exactly the decimals typed so far ("1,234." / "4.7"). */
+function showTyped(s: string, currency: CurrencyCode): string {
+  const t = cleanDecimal(s);
+  if (!t) return '';
+  const [whole, dec] = t.split('.');
+  const w = fmtBare(Number(whole), currency);
+  return dec === undefined ? w : `${w}.${dec}`;
 }
 
 export function AmountInput({
@@ -172,6 +225,7 @@ export function AmountInput({
   label,
   placeholder = '0',
   autoFocus,
+  onDone,
   style,
 }: {
   value: number | null | undefined;
@@ -181,9 +235,24 @@ export function AmountInput({
   label: string;
   placeholder?: string;
   autoFocus?: boolean;
+  /** the user finished typing (left the field or pressed done) */
+  onDone?: () => void;
   style?: ViewStyle;
 }) {
   const [focused, setFocused] = useState(false);
+  const [typed, setTyped] = useState('');
+  const cents = currency !== 'INR'; // rupee amounts are shown and planned in whole rupees
+  const saved = value ? fmtBare(value, currency) : '';
+  // Show exactly what was typed ("4.", "4.70") while it still matches the stored amount.
+  const text = typed && (parseAmount(typed) || null) === (value || null) ? typed : saved;
+  const type = (t: string) => {
+    // some keyboards only offer a comma as the decimal key
+    let next = cents && t === `${text},` ? `${text}.` : t;
+    if (!cents) next = next.split('.')[0];
+    const shown = showTyped(next, currency);
+    setTyped(shown);
+    onChange(parseAmount(shown));
+  };
   const fs = size === 'lg' ? 32 : size === 'md' ? 18 : 15;
   const h = size === 'lg' ? 52 : size === 'md' ? 50 : 40;
   const boxed = size !== 'lg';
@@ -209,15 +278,21 @@ export function AmountInput({
       <T style={{ fontFamily: F.display, fontSize: size === 'lg' ? 22 : fs, color: C.inkMuted }}>{SYMBOL[currency].trim()}</T>
       <TextInput
         accessibilityLabel={label}
-        value={value == null ? '' : fmtBare(value, currency)}
-        onChangeText={(t) => onChange(parseAmount(t))}
-        keyboardType="number-pad"
-        inputMode="numeric"
+        value={text}
+        onChangeText={type}
+        keyboardType={cents ? 'decimal-pad' : 'number-pad'}
+        returnKeyType="done"
         placeholder={placeholder}
         placeholderTextColor={C.inkDisabled}
         autoFocus={autoFocus}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={() => {
+          setFocused(true);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          setTyped('');
+          onDone?.();
+        }}
         selectTextOnFocus
         style={{ flex: 1, minWidth: 0, fontFamily: F.display, fontSize: fs, color: C.ink, padding: 0 }}
       />
@@ -232,6 +307,8 @@ export function TextField({
   placeholder,
   autoFocus,
   big = false,
+  maxLength = 30,
+  onSubmit,
   style,
 }: {
   value: string;
@@ -240,6 +317,8 @@ export function TextField({
   placeholder?: string;
   autoFocus?: boolean;
   big?: boolean;
+  maxLength?: number;
+  onSubmit?: () => void;
   style?: ViewStyle;
 }) {
   const [focused, setFocused] = useState(false);
@@ -264,6 +343,10 @@ export function TextField({
         placeholder={placeholder}
         placeholderTextColor={C.inkDisabled}
         autoFocus={autoFocus}
+        maxLength={maxLength}
+        autoCapitalize={big ? 'words' : 'sentences'}
+        returnKeyType={onSubmit ? 'next' : 'done'}
+        onSubmitEditing={onSubmit}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={{ fontFamily: big ? F.bodySemi : F.bodyMed, fontSize: big ? 17 : 15, color: C.ink, padding: 0 }}
@@ -272,40 +355,49 @@ export function TextField({
   );
 }
 
-/** Day-of-month stepper: − On the 3rd + */
-export function DueDayInput({ value, onChange, label = 'Due' }: { value: number; onChange: (d: number) => void; label?: string }) {
-  const step = (n: number) => onChange(((value - 1 + n + 31) % 31) + 1);
-  const btn = (n: number, icon: string, a11y: string) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      onPress={() => step(n)}
-      hitSlop={4}
-      style={({ pressed }) => ({
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        borderWidth: 1,
-        borderColor: C.chipLine,
-        backgroundColor: pressed ? C.lineSoft : C.white,
-        alignItems: 'center',
-        justifyContent: 'center',
-      })}>
-      <T v="h3" style={{ lineHeight: 20 }}>
-        {icon}
-      </T>
-    </Pressable>
-  );
+/** Day of the month: tap to open the days, tap one to choose it. `null` = not chosen yet. */
+export function DueDayInput({ value, onChange, label = 'Due' }: { value: number | null; onChange: (d: number) => void; label?: string }) {
+  const [open, setOpen] = useState(value == null);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel={`${label}: ${onThe(value)}`}>
-      <T v="caption" color={C.inkMuted} style={{ flex: 1 }}>
-        {label}
-      </T>
-      {btn(-1, '−', 'Earlier day')}
-      <T v="bodySemi" style={{ minWidth: 110, textAlign: 'center', fontSize: 14 }}>
-        {onThe(value)}
-      </T>
-      {btn(1, '+', 'Later day')}
+    <View style={{ gap: 8 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${label}: ${value ? onThe(value) : 'not chosen'}. Tap to change`}
+        onPress={() => setOpen((o) => !o)}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+        <T v="small" color={C.inkMuted}>
+          {label}
+        </T>
+        <T v="bodySemi" color={C.link} style={{ fontSize: 14 }}>
+          {value ? `${onThe(value)}${open ? '' : ' · change'}` : 'Pick a day'}
+        </T>
+      </Pressable>
+      {open ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+            const on = d === value;
+            return (
+              <Pressable
+                key={d}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={onThe(d)}
+                onPress={() => {
+                  onChange(d);
+                  setOpen(false);
+                }}
+                style={{ width: `${100 / 7}%`, height: 42, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ minWidth: 36, height: 36, borderRadius: 18, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.harbor : 'transparent' }}>
+                  <T v="small" color={on ? C.white : C.ink} style={{ fontFamily: F.bodySemi }}>
+                    {d === 31 ? 'Last' : d}
+                  </T>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -408,7 +500,8 @@ export function Segmented<K extends string>({
   onChange,
 }: {
   options: { key: K; label: string }[];
-  value: K;
+  /** null = not answered yet */
+  value: K | null;
   onChange: (k: K) => void;
 }) {
   return (
@@ -421,7 +514,7 @@ export function Segmented<K extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.key)}
-            style={{ flex: 1, height: 40, borderRadius: R.pill, backgroundColor: on ? C.white : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            style={{ flex: 1, height: 44, borderRadius: R.pill, backgroundColor: on ? C.white : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
             <T v="small" color={on ? C.ink : C.inkMuted} style={{ fontFamily: on ? F.bodySemi : F.bodyMed, fontSize: 14 }}>
               {o.label}
             </T>
@@ -459,52 +552,54 @@ export function Check({ on }: { on: boolean }) {
   );
 }
 
-/** Inline editor for a named monthly amount (bill, EMI, routine item, extra income). */
+/** Inline editor for a named monthly amount (bill, loan, routine item, extra income). */
 export function ItemEditor({
-  name,
-  amount,
-  dueDay,
+  item,
   currency,
-  onName,
-  onAmount,
-  onDueDay,
+  onPatch,
   onRemove,
   onDone,
+  fixedName = false,
+  needDue = true,
   dueLabel = 'Due',
+  hint,
   extra,
 }: {
-  name: string;
-  amount: number;
-  dueDay?: number;
+  item: Item;
   currency: CurrencyCode;
-  onName?: (v: string) => void;
-  onAmount: (v: number) => void;
-  onDueDay?: (v: number) => void;
-  onRemove?: () => void;
+  onPatch: (p: Partial<Item>) => void;
+  onRemove: () => void;
   onDone: () => void;
+  fixedName?: boolean;
+  needDue?: boolean;
   dueLabel?: string;
+  /** typical amount, shown greyed out and never saved */
+  hint?: string;
   extra?: ReactNode;
 }) {
+  const problem = itemProblem(item, needDue);
   return (
     <Animated.View entering={FadeIn.duration(200)} style={{ gap: 10, paddingVertical: 10 }}>
-      {onName ? <TextField label="Name" value={name} onChange={onName} placeholder="Name" /> : null}
-      <AmountInput label={`${name || 'Item'} amount`} value={amount || null} onChange={(v) => onAmount(v ?? 0)} currency={currency} />
-      {onDueDay && dueDay != null ? <DueDayInput value={dueDay} onChange={onDueDay} label={dueLabel} /> : null}
+      {fixedName ? null : <TextField label="Name" value={item.name} onChange={(name) => onPatch({ name })} placeholder="What is it?" autoFocus={!item.name} />}
+      <AmountInput label={`${item.name || 'Item'} amount per month`} value={item.amount} onChange={(amount) => onPatch({ amount })} currency={currency} placeholder={hint ?? 'Amount per month'} autoFocus={!!item.name && !item.amount} />
+      {needDue ? <DueDayInput value={item.dueDay} onChange={(dueDay) => onPatch({ dueDay })} label={dueLabel} /> : null}
       {extra}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        {onRemove ? (
-          <Pressable accessibilityRole="button" onPress={onRemove} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
-            <Icon name="trash" size={16} color={C.coralInk} />
-            <T v="small" color={C.coralInk} style={{ fontFamily: F.bodySemi }}>
-              Remove
-            </T>
-          </Pressable>
-        ) : (
-          <View />
-        )}
-        <Pressable accessibilityRole="button" onPress={onDone} hitSlop={6} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
-          <T v="small" color={C.link} style={{ fontFamily: F.bodySemi }}>
-            Done
+        <Pressable accessibilityRole="button" onPress={onRemove} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 }}>
+          <Icon name="trash" size={16} color={C.coralInk} />
+          <T v="small" color={C.coralInk} style={{ fontFamily: F.bodySemi }}>
+            Remove
+          </T>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!problem }}
+          disabled={!!problem}
+          onPress={onDone}
+          hitSlop={6}
+          style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 1 }}>
+          <T v="small" color={problem ? C.inkMuted : C.link} style={{ fontFamily: F.bodySemi }}>
+            {problem ?? 'Done'}
           </T>
         </Pressable>
       </View>

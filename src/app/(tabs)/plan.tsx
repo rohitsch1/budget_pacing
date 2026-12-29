@@ -16,7 +16,9 @@ import {
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
 } from '@/domain/budget';
+import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
+import { loanWords } from '@/domain/words';
 import type { Debt, Weekday } from '@/domain/types';
 import { DateTile, LinkText, ListCard, Row, SectionLabel } from '@/features/core/components';
 import { billsInCycle, editRoute, ordinal, shortDay, type DueItem, type OnboardingEditStep } from '@/features/core/helpers';
@@ -24,11 +26,12 @@ import { frequencyLabel, paydaySummary } from '@/features/onboarding/logic';
 import { actions, getState, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
-const TABS = ['Bills & EMIs', 'Income', 'Routine', 'Week', 'Savings & goals', 'Money owed'] as const;
+const TABS = ['Bills', 'Income', 'Routine', 'Week', 'Savings & goals', 'Money owed'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function PlanTab() {
-  const [tab, setTab] = useState<Tab>('Bills & EMIs');
+  const [tab, setTab] = useState<Tab>('Bills');
+  const bills = useStore((s) => loanWords(s.profile.region).bills);
   return (
     <Screen scroll>
       <T v="h1" style={{ fontSize: 26, paddingTop: 12 }}>
@@ -37,11 +40,11 @@ export default function PlanTab() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -20 }}>
         <View style={{ width: 12 }} />
         {TABS.map((t) => (
-          <Chip key={t} label={t} selected={t === tab} onPress={() => setTab(t)} />
+          <Chip key={t} label={t === 'Bills' ? bills : t} selected={t === tab} onPress={() => setTab(t)} />
         ))}
         <View style={{ width: 12 }} />
       </ScrollView>
-      {tab === 'Bills & EMIs' ? <Bills /> : null}
+      {tab === 'Bills' ? <Bills /> : null}
       {tab === 'Income' ? <Income /> : null}
       {tab === 'Routine' ? <Routine /> : null}
       {tab === 'Week' ? <Week /> : null}
@@ -66,7 +69,8 @@ function Empty({ text }: { text: string }) {
 function usePlan() {
   const profile = useStore((s) => s.profile);
   const entries = useStore((s) => s.entries);
-  const plan = useMemo(() => dayPlan(profile, entries), [profile, entries]);
+  const today = useToday();
+  const plan = useMemo(() => dayPlan(profile, entries, today), [profile, entries, today]);
   return { profile, entries, plan, cur: profile.currency };
 }
 
@@ -91,12 +95,13 @@ function Bills() {
     return { upcoming: up, passed: past, paidOff: done, totalUpcoming: up.reduce((a, b) => a + b.amount, 0) };
   }, [profile, plan]);
 
+  const region = profile.region;
   const emiSub = (b: DueItem, paid: boolean) => {
     const e = profile.emis.find((x) => x.id === b.id);
     const left = e ? emiMonthsLeft(e, plan.date) : null;
     const last = e?.endDate && b.date >= e.endDate.slice(0, 10);
-    const tail = last ? ' · last instalment' : left ? ` · ${plural(left, 'month')} left` : '';
-    return paid ? `Paid ${shortDay(b.date)}${tail}` : `EMI${tail}`;
+    const tail = last ? ' · last payment' : left ? ` · ${plural(left, 'month')} left` : '';
+    return paid ? `Was due ${shortDay(b.date)}${tail}` : `${region === 'IN' ? 'EMI' : 'Loan payment'}${tail}`;
   };
 
   const payday = addDays(plan.cycle.end, 1);
@@ -144,13 +149,13 @@ function Bills() {
             </View>
           ))
         ) : (
-          <Empty text={hasAny ? 'Nothing else due before payday.' : 'No bills or EMIs yet. Add rent, utilities or loans and Pace keeps them out of your daily limit.'} />
+          <Empty text={hasAny ? 'Nothing else due before payday.' : 'No bills or loans yet. Add rent, utilities or loans and Pace keeps them out of your daily limit.'} />
         )}
       </ListCard>
 
       {passed.length ? (
         <>
-          <SectionLabel>PAID THIS CYCLE</SectionLabel>
+          <SectionLabel>ALREADY DUE THIS CYCLE</SectionLabel>
           <ListCard>
             {passed.map((b, i) => (
               <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderBottomWidth: i === passed.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
@@ -160,7 +165,7 @@ function Bills() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <T v="bodySemi">{b.name}</T>
                   <T v="caption" color={C.inkMuted}>
-                    {b.kind === 'emi' ? emiSub(b, true) : `Paid ${shortDay(b.date)}`}
+                    {b.kind === 'emi' ? emiSub(b, true) : `Was due ${shortDay(b.date)}`}
                   </T>
                 </View>
                 <T v="h3" color={C.inkMuted} style={{ fontFamily: F.display, fontSize: 16 }}>
@@ -191,7 +196,7 @@ function Bills() {
 
       <View style={{ gap: 4 }}>
         <LinkText label="Add or edit bills and subscriptions" icon="plus" onPress={() => router.push(editRoute('bills'))} />
-        <LinkText label="Add or edit EMIs" icon="plus" onPress={() => router.push(editRoute('emi'))} />
+        <LinkText label="Add or edit loans" icon="plus" onPress={() => router.push(editRoute('emi'))} />
       </View>
     </>
   );
@@ -236,7 +241,7 @@ function Income() {
         <Row label="Income" value={fmt(t.incomeEntered, cur)} />
         {t.irregularBuffer > 0 ? <Row label="Buffer for a slower month" value={fmt(-t.irregularBuffer, cur)} /> : null}
         <Row label="Bills" value={fmt(-t.bills, cur)} />
-        <Row label="EMIs" value={fmt(-t.emis, cur)} />
+        <Row label={loanWords(profile.region).title} value={fmt(-t.emis, cur)} />
         <Row label="Routine" value={fmt(-t.routine, cur)} />
         <Row label="Savings" value={fmt(-t.savings, cur)} />
         {t.goals > 0 ? <Row label="Goals" value={fmt(-t.goals, cur)} /> : null}
@@ -309,7 +314,7 @@ function Week() {
           })}
         </View>
         <T v="caption" color={C.inkMuted}>
-          {`Green days are weekend days and get ${profile.weekendWeight || 1.6}× an office day.`}
+          {`Green days are your days off. They get ${profile.weekendWeight || 1.6}× a work day.`}
         </T>
       </Card>
 
@@ -320,7 +325,7 @@ function Week() {
             <Row key={x.id} label={x.label || 'Extra'} sub={`Every ${WEEKDAY_LONG[x.weekday]}`} value={`+${fmt(x.amount, cur)}`} last={i === profile.dayExtras.length - 1} />
           ))
         ) : (
-          <Empty text="No day extras. Add one for a regular plan like Wednesday badminton." />
+          <Empty text="No day extras. Add one for a regular plan like a Friday takeout." />
         )}
       </ListCard>
 
@@ -330,7 +335,7 @@ function Week() {
           <Row
             key={d.date}
             label={i === 0 ? `Today · ${prettyDate(d.date)}` : prettyDate(d.date)}
-            sub={d.work ? (d.extra ? 'Office day + extra' : 'Office day') : d.extra ? 'Weekend day + extra' : 'Weekend day'}
+            sub={d.work ? (d.extra ? 'Work day + extra' : 'Work day') : d.extra ? 'Day off + extra' : 'Day off'}
             value={fmt(d.limit, cur)}
             last={i === strip.length - 1}
           />
@@ -451,7 +456,7 @@ function MoneyOwed() {
                 accessibilityRole="button"
                 accessibilityLabel={`Mark ${d.label} settled`}
                 onPress={() => confirm(d)}
-                style={({ pressed }) => ({ paddingHorizontal: 14, height: 36, borderRadius: 18, borderWidth: 1, borderColor: C.btnLine, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                style={({ pressed }) => ({ paddingHorizontal: 14, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.btnLine, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                 <T v="small" style={{ fontFamily: F.bodySemi }}>
                   Settled
                 </T>

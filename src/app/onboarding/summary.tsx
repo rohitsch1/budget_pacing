@@ -5,9 +5,10 @@ import { Button, Icon, T } from '@/components/ui';
 import { dayPlan, withJoinStart, planTotals } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import { useDraft } from '@/features/onboarding/draft';
+import { loanWords } from '@/domain/words';
 import { ObScaffold } from '@/features/onboarding/kit';
-import { defaultUsual, sumAmounts } from '@/features/onboarding/logic';
-import { useStore } from '@/store';
+import { onThe, stillDueThisCycle, sumAmounts } from '@/features/onboarding/logic';
+import { actions, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
 function edit(path: string) {
@@ -25,6 +26,7 @@ export default function Summary() {
   const plan = dayPlan(withJoinStart(profile), entries);
   const first = profile.name.trim().split(/\s+/)[0];
 
+  const w = loanWords(profile.region);
   const rent = profile.bills.filter((b) => b.name === 'Rent');
   const otherBills = profile.bills.filter((b) => b.name !== 'Rent');
   const rentAmt = sumAmounts(rent);
@@ -32,18 +34,26 @@ export default function Summary() {
 
   const rows = [
     { n: 'Income', s: t.irregularBuffer > 0 ? `${fmt(t.irregularBuffer, cur)} kept back as a buffer` : list(profile.incomes.map((i) => i.name || 'Other'), 'Add what comes in'), a: fmt(t.income, cur), v: 0, c: C.harbor, to: '/onboarding/income' },
-    { n: 'EMIs', s: list(profile.emis.map((e) => `${e.name || 'Loan'} ${fmt(e.amount, cur)}`), 'No loans'), a: fmt(-t.emis, cur), v: t.emis, c: C.inkMuted, to: '/onboarding/emi' },
-    ...(rentAmt ? [{ n: 'Rent', s: `Due on the ${rent[0].dueDay}`, a: fmt(-rentAmt, cur), v: rentAmt, c: C.inkFaint, to: '/onboarding/bills' }] : []),
+    { n: w.title, s: list(profile.emis.map((e) => `${e.name || 'Loan'} ${fmt(e.amount, cur)}`), 'No loans'), a: fmt(-t.emis, cur), v: t.emis, c: C.inkMuted, to: '/onboarding/emi' },
+    ...(rentAmt ? [{ n: 'Rent', s: `Due ${onThe(rent[0].dueDay).toLowerCase()}`, a: fmt(-rentAmt, cur), v: rentAmt, c: C.inkFaint, to: '/onboarding/bills' }] : []),
     { n: rentAmt ? 'Bills' : 'Rent & bills', s: list(otherBills.map((b) => b.name), 'None added'), a: fmt(-billsAmt, cur), v: billsAmt, c: '#8FA0A3', to: '/onboarding/bills' },
     { n: 'Routine', s: list(profile.routineItems.map((r) => r.name), 'None added'), a: fmt(-t.routine, cur), v: t.routine, c: '#BCC8C9', to: '/onboarding/routine' },
     { n: 'Savings', s: t.savings ? 'Moved out on payday' : 'Not yet', a: fmt(-t.savings, cur), v: t.savings, c: C.link, to: '/onboarding/savings' },
   ];
   const segs = [...rows.slice(1).map((r) => ({ v: r.v, c: r.c })), { v: Math.max(0, t.flexible), c: C.mint }].filter((x) => x.v > 0);
 
-  const usualWork = draft.usualWorkDay ?? defaultUsual(profile.region).work;
+  const usualWork = draft.usualWorkDay ?? 0;
   const usualOff = draft.usualDayOff ?? Math.round(usualWork * profile.weekendWeight);
   const usualCost = plan.workDaysLeft * usualWork + plan.weekendDaysLeft * usualOff + plan.extrasReserved;
+  const known = !!(draft.usualWorkDay || draft.usualDayOff);
   const room = plan.remaining - usualCost;
+  // Check the plan against the money the user says they really have until payday.
+  const inHand = (draft.bank ?? 0) + (draft.cash ?? 0);
+  const owe = (profile.debts ?? []).filter((d) => d.dir === 'owe').reduce((a, d) => a + d.amount, 0);
+  const stillDue = stillDueThisCycle(profile, plan.date) + owe;
+  const reallyLeft = Math.max(0, inHand - stillDue);
+  const short = (draft.bank != null || draft.cash != null) && t.flexible > 0 && reallyLeft < Math.floor(plan.remaining);
+  const useReal = () => actions.updateProfile({ start: { date: plan.date, flexibleLeft: reallyLeft, auto: false } });
   const extrasNames = [...new Set(profile.dayExtras.map((x) => x.label))];
   const usualPhrase = `Your usual days${extrasNames.length ? ` plus ${extrasNames.join(', ')}` : ''}`;
 
@@ -52,7 +62,7 @@ export default function Summary() {
       gap={16}
       right={null}
       chapter={first ? `YOUR PLAN, ${first.toUpperCase()}` : 'YOUR PLAN'}
-      footer={<Button label="Looks right, start" disabled={t.income <= 0} onPress={() => router.push('/onboarding/reminders')} />}>
+      footer={<Button label={t.income <= 0 ? 'Add your income first' : t.flexible > 0 ? 'Looks right, start' : 'Start with this plan anyway'} disabled={t.income <= 0} onPress={() => router.push('/onboarding/reminders')} />}>
       <View style={{ gap: 4 }}>
         <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodySemi }}>
           {`Here's where ${fmt(t.income, cur)} goes`}
@@ -75,12 +85,27 @@ export default function Summary() {
               </T>
             </View>
             <T style={{ fontFamily: F.display, fontSize: 16 }}>{r.a}</T>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${r.n}`} hitSlop={4} onPress={() => edit(r.to)} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${r.n}`} hitSlop={4} onPress={() => edit(r.to)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="edit" size={16} color={C.inkMuted} />
             </Pressable>
           </View>
         ))}
       </View>
+
+      {short ? (
+        <View style={{ backgroundColor: C.amberSoft, borderRadius: 20, padding: 16, gap: 10 }}>
+          <T v="bodySemi" color={C.amberInk}>
+            You have less than this plan expects
+          </T>
+          <T v="small" color={C.amberInk} style={{ lineHeight: 20 }}>
+            {`You have ${fmt(inHand, cur)} now and ${fmt(stillDue, cur)} still due before payday, which leaves ${fmt(reallyLeft, cur)} to spend. The plan below counts on ${fmt(plan.remaining, cur)}.`}
+          </T>
+          <Button small label={`Use ${fmt(reallyLeft, cur)} until payday`} onPress={useReal} />
+          <T v="caption" color={C.amberInk}>
+            More money coming in before then? Keep the plan as it is.
+          </T>
+        </View>
+      ) : null}
 
       {t.flexible > 0 ? (
         <View style={{ backgroundColor: C.harbor, borderRadius: 24, padding: 18, gap: 12 }}>
@@ -108,7 +133,9 @@ export default function Summary() {
             ))}
           </View>
           <T v="caption" color={C.onDarkMuted} style={{ lineHeight: 18 }}>
-            {room >= 0
+            {!known
+              ? `That's what is safe to spend each day until payday, once everything above is set aside.`
+              : room >= 0
               ? `${usualPhrase} cost ${fmt(usualCost, cur)} until payday, so you have ${fmt(room, cur)} of breathing room this cycle.`
               : `${usualPhrase} cost ${fmt(usualCost, cur)} until payday, about ${fmt(-room, cur)} more than you have. Small trims add up, and I'll show you where.`}
           </T>
@@ -116,10 +143,10 @@ export default function Summary() {
       ) : (
         <View style={{ backgroundColor: C.coralSoft, borderRadius: 20, padding: 16, gap: 6 }}>
           <T v="bodySemi" color={C.coralInk}>
-            {`Your plan is ${fmt(-t.flexible, cur)} over each month`}
+            {t.income <= 0 ? 'Add your income to see your daily number' : t.flexible < 0 ? `Your plan is ${fmt(-t.flexible, cur)} over each month` : 'Your plan leaves nothing to spend'}
           </T>
           <T v="small" color={C.ink}>
-            Bills, EMIs, routine and savings add up to more than comes in. Try lowering savings or routine for now. Tap the pencil next to any line.
+            {t.income <= 0 ? 'Tap the pencil next to Income and enter what you take home each month.' : `Bills, ${w.many}, routine and savings ${t.flexible < 0 ? 'add up to more than comes in' : 'use up everything that comes in'}, so your daily number will be ${fmt(0, cur)}. Tap the pencil next to any line to change it.`}
           </T>
         </View>
       )}

@@ -23,9 +23,11 @@
       "package": "app.pace.daily",
       "blockedPermissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "versionCode": 1
+      "versionCode": 1,
+      "allowBackup": false
     },
     "web": {
       "output": "single",
@@ -71,8 +73,7 @@
             "enabled": true,
             "singleShareMimeTypes": [
               "image/*",
-              "text/plain",
-              "application/pdf"
+              "text/plain"
             ],
             "multipleShareMimeTypes": [
               "image/*"
@@ -85,7 +86,10 @@
       "expo-build-properties",
       "./plugins/with-mlkit-ocr",
       "./plugins/with-release-signing",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
