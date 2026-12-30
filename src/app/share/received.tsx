@@ -58,26 +58,27 @@ export default function ShareReceived() {
 
   const recent = refundCandidates(entries, amount, p.at);
 
+  const todayBecomes = after.left < 0 ? `today is still ${fmt(-after.left, cur)} over` : `today becomes ${fmt(after.left, cur)} left`;
   let impact: string;
   let cta: string;
   switch (pick) {
     case 'back':
       impact =
         perDay > 0
-          ? `${money} goes back into this month. Every day left gets ${fmt(perDay, cur)} more, so today becomes ${fmt(after.left, cur)} left.`
-          : `${money} goes back into this month, so today becomes ${fmt(after.left, cur)} left.`;
+          ? `${money} goes back into this month. Every day left gets ${fmt(perDay, cur)} more, so ${todayBecomes}.`
+          : `${money} goes back into this month, so ${todayBecomes}.`;
       cta = `Add ${money} back`;
       break;
     case 'refund':
       impact = refundOf
-        ? `Your ${fmt(refundOf.amount, refundOf.currency)} ${refundOf.payee || refundOf.category} spend shrinks by ${money}.${counts ? ` Today becomes ${fmt(after.left, cur)} left.` : ' It was a planned payment, so today stays the same.'}`
+        ? `Your ${fmt(refundOf.amount, refundOf.currency)} ${refundOf.payee || refundOf.category} spend shrinks by ${money}.${counts ? ` ${todayBecomes.charAt(0).toUpperCase()}${todayBecomes.slice(1)}.` : ' It was a planned payment, so today stays the same.'}`
         : recent.length
           ? `Next, pick the purchase it refunds. That spend shrinks by ${money}.`
-          : `No earlier purchase to link it to, so ${money} goes back into this cycle and today becomes ${fmt(after.left, cur)} left.`;
+          : `No earlier purchase to link it to, so ${money} goes back into this cycle and ${todayBecomes}.`;
       cta = refundOf || !recent.length ? `Add ${money} refund` : 'Choose the purchase';
       break;
     case 'income':
-      impact = `Recorded as income. It adds to what you can spend this month: today becomes ${fmt(after.left, cur)} left.`;
+      impact = `Recorded as income. It adds to what you can spend this month: ${todayBecomes}.`;
       cta = 'Add as income';
       break;
     case null:

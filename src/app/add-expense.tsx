@@ -16,11 +16,12 @@ import { matchPlanned, plannedHint, suggestPlanned } from '@/features/capture/pl
 import { repeatSpends, usualCategory, type Repeat } from '@/features/capture/repeats';
 import { CategoryPicker, ImpactPill, PlannedToggle, TextLink, typedAmount } from '@/features/capture/ui';
 import { actions, getState, useStore } from '@/store';
+import { useLeaveGuard } from '@/features/core/useLeaveGuard';
 import { C, F, R } from '@/theme/tokens';
 
 type Method = { label: string; tag?: Entry['methodTag'] };
-const METHODS_IN: Method[] = [{ label: 'UPI', tag: 'Bank' }, { label: 'Card', tag: 'Debit' }, { label: 'Cash', tag: 'Cash' }];
-const METHODS_US: Method[] = [{ label: 'Card', tag: 'Debit' }, { label: 'Cash', tag: 'Cash' }, { label: 'App', tag: 'Wallet' }];
+const METHODS_IN: Method[] = [{ label: 'UPI', tag: 'Bank' }, { label: 'Card' }, { label: 'Cash', tag: 'Cash' }];
+const METHODS_US: Method[] = [{ label: 'Card' }, { label: 'Cash', tag: 'Cash' }, { label: 'App', tag: 'Wallet' }];
 
 export default function AddExpense() {
   const profile = useStore((s) => s.profile);
@@ -60,7 +61,7 @@ export default function AddExpense() {
   void entries;
   const { after } = impactOf({ kind: 'expense', amount: n, at, countsToBudget: !planned });
 
-  const save = () => {
+  const add = () => {
     if (!n || !cat) return;
     const m: Method | undefined = methods[mi];
     const added = actions.addEntry({
@@ -79,6 +80,13 @@ export default function AddExpense() {
     const s = getState();
     const { left } = dayPlan(s.profile, s.entries);
     showUndo(`Added ${fmt(n, currency)} · ${left < 0 ? `${fmt(-left, currency)} over today` : `${fmt(left, currency)} left today`}`, () => actions.deleteEntry(added.id));
+  };
+  // Back or a swipe with a finished spend on screen asks first, so it is never lost silently.
+  const release = useLeaveGuard(() => !!n && !!cat, add);
+  const save = () => {
+    if (!n || !cat) return;
+    release();
+    add();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (router.canGoBack()) router.back();
     else router.replace('/');
