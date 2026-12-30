@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { T } from '@/components/ui';
+import { cents, paysPerMonth } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import type { Recurring } from '@/domain/types';
 import { markAnswered, useDraft } from '@/features/onboarding/draft';
@@ -24,6 +25,8 @@ export default function Income() {
   const salaryDone = flow.isEdit || draft.answered.includes('salary');
   const main = () => getState().profile.incomes.filter((x) => x.id === SALARY_ID);
   const monthly = (profile.payFrequency ?? 'monthly') === 'monthly';
+  const perMonth = paysPerMonth(profile); // the paycheck is what people know; the plan keeps a monthly figure
+  const paycheck = salary?.amount ? cents(salary.amount / perMonth) : null;
   const items = useItems<Item>(
     () => profile.incomes.filter((x) => x.id !== SALARY_ID),
     monthly,
@@ -34,10 +37,10 @@ export default function Income() {
   const t = planTotals(profile);
   const salaryMeta = monthly
     ? `Per month · on the ${ordinal(Math.min(profile.payday, 31))} · ${profile.irregularIncome ? 'varies' : 'fixed'}`
-    : `Per month · paid ${frequencyLabel(profile).toLowerCase()} · ${profile.irregularIncome ? 'varies' : 'fixed'}`;
+    : `Each paycheck · ${frequencyLabel(profile).toLowerCase()} · ${profile.irregularIncome ? 'varies' : 'fixed'}`;
 
   const setSalary = (amount: number | null) => {
-    const s: Recurring = { id: SALARY_ID, name: mainName, amount: amount ?? 0, dueDay: profile.payday };
+    const s: Recurring = { id: SALARY_ID, name: mainName, amount: cents((amount ?? 0) * perMonth), dueDay: profile.payday };
     actions.updateProfile({ incomes: [...(amount ? [s] : []), ...profile.incomes.filter((x) => x.id !== SALARY_ID)] });
   };
   const add = (name: string) => items.add({ name: name === 'Other' ? '' : name, amount: null, dueDay: null }, 'inc');
@@ -51,7 +54,7 @@ export default function Income() {
           <View style={{ backgroundColor: C.harbor, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, gap: 2 }}>
               <T v="small" color={C.onDarkMuted}>
-                {total > 0 ? (t.irregularBuffer > 0 ? 'Planning on, per month' : `About ${fmt(total, cur)} a month`) : 'Your monthly take-home'}
+                {t.irregularBuffer > 0 ? 'Planning on, per month' : 'Your monthly take-home'}
               </T>
               {t.irregularBuffer > 0 ? (
                 <T v="caption" color={C.onDarkMuted}>
@@ -60,7 +63,7 @@ export default function Income() {
               ) : null}
             </View>
             <T color={C.mint} style={{ fontFamily: F.display, fontSize: 24 }}>
-              {fmt(t.irregularBuffer > 0 ? t.income : total, cur)}
+              {fmt(monthly ? (t.irregularBuffer > 0 ? t.income : total) : Math.round(t.irregularBuffer > 0 ? t.income : total), cur)}
             </T>
           </View>
           <NextButton
@@ -76,7 +79,7 @@ export default function Income() {
       <Bubble>
         {monthly
           ? 'How much reaches your account each month? Use take-home pay, after tax and deductions, the amount you actually see.'
-          : 'How much reaches your account in a typical month? Add up your paydays for a month, using take-home pay after tax. I’ll split it into your pay cycles.'}
+          : 'How much reaches your account each payday? Use take-home pay, after tax and deductions, the amount you actually see.'}
       </Bubble>
 
       <View style={{ backgroundColor: C.white, borderWidth: 1.5, borderColor: C.harbor, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, gap: 8 }}>
@@ -86,10 +89,15 @@ export default function Income() {
             {salaryMeta}
           </T>
         </View>
-        <AmountInput size="lg" label={`${mainName} per month`} value={salary?.amount || null} onChange={setSalary} onDone={() => { if (salary?.amount) markAnswered('salary'); }} currency={cur} />
+        <AmountInput size="lg" label={`${mainName} per ${monthly ? 'month' : 'paycheck'}`} value={paycheck} onChange={setSalary} onDone={() => { if (salary?.amount) markAnswered('salary'); }} currency={cur} />
         <T v="caption" color={C.inkMuted}>
           {profile.region === 'IN' ? 'Not sure? Check your last salary credit message.' : 'Not sure? Check your last pay stub or bank deposit.'}
         </T>
+        {!monthly && paycheck && salary ? (
+          <T v="caption" color={C.inkMuted}>
+            {`That's about ${fmt(Math.round(salary.amount), cur)} in an average month, because ${profile.payFrequency === 'weekly' ? 'most months hold more than 4 paydays' : 'some months hold 3 paydays'}.`}
+          </T>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>

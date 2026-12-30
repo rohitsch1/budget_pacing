@@ -52,6 +52,53 @@ export const CASES: ParserCase[] = [
     expect: { amount: 1250, direction: 'out', payee: 'Ramesh Kirana Store', app: 'BHIM', at: '2026-11-13T09:12:00', ref: '009988', method: 'UPI · SBI ••1180', methodTag: 'Bank', category: 'Groceries' },
   },
   {
+    name: 'Till receipt, labels and numbers on separate lines',
+    homeCurrency: 'USD',
+    lines: ["TRADER JOE'S", '120 Main St, Austin TX', '11/14/2026 11:42 AM', 'BANANAS', 'OAT MILK', 'COFFEE BEANS', 'SUBTOTAL', 'TAX', '1.38', '3.99', '9.99', '15.36', '0.81', 'TOTAL', '$16.17', 'VISA ****4421', '16.17', 'THANK YOU'],
+    expect: { amount: 16.17, currency: 'USD', direction: 'out', payee: "Trader Joe's", category: 'Groceries', at: '2026-11-14T11:42:00', method: 'Visa ••4421', methodTag: null },
+  },
+  {
+    name: 'Till receipt, no currency sign, paid in cash with change',
+    homeCurrency: 'USD',
+    lines: ['Welcome to', 'CVS PHARMACY #1234', '500 Oak Ave', '11/14/26 6:05 PM', 'TOOTHPASTE 4.29', 'SHAMPOO 7.99', 'SUBTOTAL 12.28', 'TAX 1.01', 'TOTAL 13.29', 'CASH 20.00', 'CHANGE 6.71', 'YOU SAVED 2.00'],
+    expect: { amount: 13.29, currency: 'USD', direction: 'out', payee: 'CVS Pharmacy', category: 'Health', at: '2026-11-14T18:05:00' },
+  },
+  {
+    name: 'Till receipt in columns, cash and change after the total',
+    homeCurrency: 'USD',
+    lines: ['CORNER DELI', '11/14/2026', 'SUBTOTAL', 'TAX', 'TOTAL', 'CASH', 'CHANGE', '9.00', '0.74', '9.74', '20.00', '10.26'],
+    expect: { amount: 9.74, payee: 'Corner Deli', direction: 'out', maxConfidence: 0.6 },
+  },
+  {
+    name: 'Restaurant bill with a tip added',
+    homeCurrency: 'USD',
+    lines: ['The Blue Door', '88 Congress Ave', 'Server: Maria', 'Table 12', 'Burger 16.00', 'Iced tea 4.00', 'Subtotal 20.00', 'Tax 1.65', 'Total 21.65', 'Tip 4.00', 'Grand Total 25.65', 'Nov 14, 2026 8:15 PM'],
+    expect: { amount: 25.65, payee: 'The Blue Door', direction: 'out', at: '2026-11-14T20:15:00' },
+  },
+  {
+    name: 'Total items and total savings are not the total',
+    homeCurrency: 'USD',
+    lines: ['WALMART', 'BREAD 2.50', 'EGGS 3.75', 'SUBTOTAL 6.25', 'TOTAL TAX 0.00', 'TOTAL 6.25', 'TOTAL ITEMS 2', 'TOTAL SAVINGS 1.20', 'THANK YOU'],
+    expect: { amount: 6.25, payee: 'Walmart', direction: 'out' },
+  },
+  {
+    name: 'Indian shop bill with GST',
+    lines: ['SHREE KIRANA STORE', 'MG Road, Pune', 'GSTIN 27ABCDE1234F1Z5', 'Bill No 4471', '14/11/2026 19:20', 'Rice 5kg 420.00', 'Oil 1L 165.00', 'CGST 14.63', 'SGST 14.63', 'Grand Total 614.26', 'Thank you'],
+    expect: { amount: 614.26, currency: 'INR', payee: 'Shree Kirana Store', category: 'Groceries', direction: 'out', at: '2026-11-14T19:20:00' },
+  },
+  {
+    name: 'UK receipt in pounds',
+    homeCurrency: 'GBP',
+    lines: ['TESCO', 'Express', 'MILK £1.45', 'BREAD £1.10', 'TOTAL £2.55', 'VISA DEBIT ****8810', '£2.55', 'VAT NO 220 4302 31', '14/11/26 09:12'],
+    expect: { amount: 2.55, currency: 'GBP', payee: 'Tesco', direction: 'out', methodTag: 'Debit' },
+  },
+  {
+    name: 'Venmo paid with a Visa that could be credit or debit',
+    lines: ['Venmo', 'You paid Jordan Lee', '$18.50', 'Tacos night', 'November 14, 2026, 1:12 PM', 'Status', 'Complete', 'Payment method', 'Visa 4421', 'Transaction ID', '4081775529013342'],
+    homeCurrency: 'USD',
+    expect: { amount: 18.5, currency: 'USD', direction: 'out', payee: 'Jordan Lee', app: 'Venmo', methodTag: null, at: '2026-11-14T13:12:00' },
+  },
+  {
     name: 'Kiwi credit card on UPI',
     lines: [
       'kiwi', 'Payment Successful!', '₹249', 'Paid to Blinkit', 'blinkit@kotak', 'Via Kiwi RuPay Credit Card XX0912',

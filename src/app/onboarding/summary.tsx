@@ -65,7 +65,7 @@ export default function Summary() {
       footer={<Button label={t.income <= 0 ? 'Add your income first' : t.flexible > 0 ? 'Looks right, start' : 'Start with this plan anyway'} disabled={t.income <= 0} onPress={() => router.push('/onboarding/reminders')} />}>
       <View style={{ gap: 4 }}>
         <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodySemi }}>
-          {`Here's where ${fmt(t.income, cur)} goes`}
+          {`Here's where ${fmt(Math.round(t.income), cur)} a month goes`}
         </T>
         <View accessibilityRole="image" accessibilityLabel="Split of monthly income" style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2, marginTop: 6 }}>
           {segs.length ? segs.map((x, i) => <View key={i} style={{ flex: x.v, backgroundColor: x.c }} />) : <View style={{ flex: 1, backgroundColor: C.line }} />}
@@ -111,10 +111,10 @@ export default function Summary() {
         <View style={{ backgroundColor: C.harbor, borderRadius: 24, padding: 18, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
             <T v="label" color={C.onDarkMuted} style={{ letterSpacing: 0.6, flexShrink: 1 }}>
-              FREE TO SPEND DAY TO DAY
+              FREE TO SPEND A MONTH
             </T>
             <T color={C.mint} style={{ fontFamily: F.display, fontSize: 28 }}>
-              {fmt(t.flexible, cur)}
+              {fmt(Math.round(t.flexible), cur)}
             </T>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>

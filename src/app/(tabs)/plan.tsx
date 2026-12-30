@@ -5,12 +5,14 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Bar, Card, Chip, Icon, Pill, Screen, T } from '@/components/ui';
 import {
   addDays,
+  cents,
   cycleFlexible,
   dayPlan,
   emiMonthsLeft,
   goalMonthly,
   goalStatus,
   parseISODate,
+  paysPerMonth,
   planTotals,
   prettyDate,
   projectedLimits,
@@ -217,7 +219,7 @@ function Income() {
             <Row
               key={x.id}
               label={x.name || 'Income'}
-              sub={monthly ? `Arrives on the ${ordinal(x.dueDay)}` : `Per month · paid ${frequencyLabel(profile).toLowerCase()}`}
+              sub={monthly ? `Arrives on the ${ordinal(x.dueDay)}` : x.id === 'inc_salary' ? `${fmt(cents(x.amount / paysPerMonth(profile)), cur)} a paycheck, ${frequencyLabel(profile).toLowerCase()}` : 'Average month'}
               value={fmt(x.amount, cur)}
               last={i === profile.incomes.length - 1}
             />

@@ -170,6 +170,15 @@ export function planTotals(p: Profile, date: ISODate = todayISO()) {
   return { income, incomeEntered, irregularBuffer: incomeEntered - income, bills, emis, routine, savings, goals, flexible };
 }
 
+/**
+ * How many paychecks an average month holds: 1 for monthly pay, about 2.17 for two-weekly, 4.35 for weekly.
+ * People know their paycheck, not this, so two-weekly pay is never just "times two".
+ */
+export function paysPerMonth(p: Pick<Profile, 'payFrequency'>): number {
+  const freq = p.payFrequency ?? 'monthly';
+  return freq === 'monthly' ? 1 : 365 / (12 * (freq === 'weekly' ? 7 : 14));
+}
+
 /** Flexible money for one cycle: the monthly figure, scaled for weekly / fortnightly pay. */
 export function cycleFlexible(p: Profile, cycle: Cycle, date: ISODate = todayISO()): number {
   const f = planTotals(p, date).flexible;

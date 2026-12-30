@@ -25,7 +25,7 @@ export default function Milestone() {
     `Budgeting in ${CURRENCY_WORD[profile.currency]}, ${profile.country}`,
     `${(profile.payFrequency ?? 'monthly') === 'monthly' ? `Payday ${onThe(profile.payday).toLowerCase()}` : `Paid ${frequencyLabel(profile).toLowerCase()}`}${work ? `, ${work}` : ''}`,
     `Working ${describeWorkDays(profile.workDays)}`,
-    `${fmt(income, profile.currency)} coming in each month`,
+    `${income % 1 ? 'About ' : ''}${fmt(Math.round(income), profile.currency)} coming in each month`,
   ];
 
   const finishLater = () => {

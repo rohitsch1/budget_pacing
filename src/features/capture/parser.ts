@@ -9,6 +9,8 @@
  */
 import type { CurrencyCode } from '@/domain/types';
 
+import { isTillReceipt, tillShop, tillTotal } from './till.ts';
+
 export type Direction = 'out' | 'in' | 'failed' | 'pending' | 'unknown';
 export type MethodTag = 'Bank' | 'Credit' | 'Debit' | 'Wallet';
 
@@ -548,6 +550,13 @@ function findMethod(text: string, app: string | null, currency: CurrencyCode): {
   const isCreditCard = /credit\s*card|rupay credit|\bcc\b/i.test(text);
   const isDebitCard = /debit\s*card/i.test(text);
   const network = text.match(/\b(visa|mastercard|rupay|amex|discover)\b/i)?.[1];
+  // Only say Credit or Debit when the receipt does: a bare "Visa" can be either.
+  const cardTag: MethodTag | null =
+    isDebitCard || /\b(?:visa|mastercard|rupay|discover)\s+debit\b/i.test(text)
+      ? 'Debit'
+      : isCreditCard || network?.toLowerCase() === 'amex' || /\b(?:visa|mastercard|rupay|discover)\s+credit\b/i.test(text)
+        ? 'Credit'
+        : null;
   const net = network ? network.charAt(0).toUpperCase() + network.slice(1).toLowerCase() : null;
   const netLabel = net === 'Rupay' ? 'RuPay' : net === 'Mastercard' ? 'Mastercard' : net;
   const upi = /\bupi\b/i.test(text) || currency === 'INR';
@@ -557,16 +566,16 @@ function findMethod(text: string, app: string | null, currency: CurrencyCode): {
       return { method: `Kiwi · RuPay credit card${mask}`, tag: 'Credit' };
     case 'Venmo':
       if (netLabel || /\bcard\b/i.test(text) && !/venmo (?:debit )?card/i.test(text) && !/balance/i.test(text))
-        return { method: `Venmo · ${netLabel ?? 'Card'}${mask}`, tag: isDebitCard ? 'Debit' : 'Credit' };
+        return { method: `Venmo · ${netLabel ?? 'Card'}${mask}`, tag: cardTag };
       if (bank) return { method: `Venmo · ${bank.name}${mask}`, tag: 'Bank' };
       return { method: 'Venmo balance', tag: 'Wallet' };
     case 'Cash App':
       if (/cash (?:app )?card/i.test(text)) return { method: `Cash App Card${mask}`, tag: 'Debit' };
       if (bank) return { method: `Cash App · ${bank.name}${mask}`, tag: 'Bank' };
-      if (netLabel) return { method: `Cash App · ${netLabel}${mask}`, tag: isCreditCard ? 'Credit' : 'Debit' };
+      if (netLabel) return { method: `Cash App · ${netLabel}${mask}`, tag: cardTag };
       return { method: 'Cash App balance', tag: 'Wallet' };
     case 'PayPal':
-      if (netLabel) return { method: `PayPal · ${netLabel}${mask}`, tag: isDebitCard ? 'Debit' : 'Credit' };
+      if (netLabel) return { method: `PayPal · ${netLabel}${mask}`, tag: cardTag };
       if (bank) return { method: `PayPal · ${bank.name}${mask}`, tag: 'Bank' };
       return { method: 'PayPal balance', tag: 'Wallet' };
     case 'Zelle':
@@ -578,7 +587,7 @@ function findMethod(text: string, app: string | null, currency: CurrencyCode): {
       if (/apple cash/i.test(text)) return { method: 'Apple Cash', tag: 'Wallet' };
       return {
         method: `${app} · ${bank ? bank.name + ' ' : ''}${netLabel ?? 'card'}${mask}`,
-        tag: isDebitCard ? 'Debit' : 'Credit',
+        tag: cardTag,
       };
     case 'Paytm':
       if (/wallet/i.test(text) && !bank) return { method: 'UPI · Paytm wallet', tag: 'Wallet' };
@@ -598,6 +607,7 @@ function findMethod(text: string, app: string | null, currency: CurrencyCode): {
   if (/wallet/i.test(text) && !bank) return { method: `${app ?? 'Wallet'} wallet`.replace('Wallet wallet', 'Wallet'), tag: 'Wallet' };
   if (bank) return { method: `${upi ? 'UPI · ' : ''}${bank.name}${mask}`, tag: 'Bank' };
   if (upi && /\bupi\b/i.test(text)) return { method: `UPI${mask ? ' · bank' + mask : ''}`, tag: 'Bank' };
+  if (netLabel && mask) return { method: `${netLabel}${mask}`, tag: cardTag };
   return { method: null, tag: null };
 }
 
@@ -647,8 +657,12 @@ export function parseReceipt(rawLines: string[], opts: ParseOptions = {}): Parse
     app = bankDef.name;
   }
 
+  // Paper receipt from a shop: no payment app, a labelled total
+  const till = !app && isTillReceipt(lines);
+
   // Direction
-  const direction = findDirection(lines, text);
+  const said = findDirection(lines, text);
+  const direction: Direction = till && said === 'unknown' && !/\b(?:refund|return(?:ed)?)\b/i.test(text) ? 'out' : said;
 
   // Status lines for amount proximity
   const statusLines = new Set<number>();
@@ -659,7 +673,9 @@ export function parseReceipt(rawLines: string[], opts: ParseOptions = {}): Parse
   const region = appDef?.region ?? bankDef?.region ?? null;
   const rupeeContext =
     region === 'IN' || /₹|\brs\b|\binr\b|\bupi\b/i.test(text) || (region === null && opts.homeCurrency === 'INR');
-  const amt = findAmount(lines, statusLines, rupeeContext);
+  const found1 = findAmount(lines, statusLines, rupeeContext);
+  const total = till ? tillTotal(lines) : null;
+  const amt: Candidate | null = total ? { value: total.value, currency: found1?.currency ?? null, line: 0, score: 0 } : found1;
   let currency: CurrencyCode =
     amt?.currency ??
     (region === 'US' ? 'USD' : region === 'IN' ? 'INR' : null) ??
@@ -670,7 +686,7 @@ export function parseReceipt(rawLines: string[], opts: ParseOptions = {}): Parse
 
   const amount = amt ? Math.round(amt.value * 100) / 100 : null;
 
-  const payee = findPayee(lines, direction);
+  const payee = (till ? tillShop(lines) : null) ?? findPayee(lines, direction);
 
   // Date / time
   const dateHit = findDate(lines, now, currency === 'USD');
@@ -698,6 +714,7 @@ export function parseReceipt(rawLines: string[], opts: ParseOptions = {}): Parse
   if (at) confidence += ymd ? 0.08 : 0.04;
   if (ref) confidence += 0.06;
   if (app) confidence += 0.06;
+  if (total && !total.sure) confidence = Math.min(confidence, 0.6); // worked out from separate columns: ask for a check
   confidence = Math.min(1, Math.round(confidence * 100) / 100);
 
   // Found chips

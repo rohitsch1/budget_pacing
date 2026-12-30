@@ -1,5 +1,5 @@
 // Budget engine check against the design sample. Run: node --experimental-strip-types src/domain/budget.run.mts
-import { cycleOf, dayPlan, planTotals, projectedLimits } from './budget.ts';
+import { cents, cycleFlexible, cycleOf, paysPerMonth, dayPlan, planTotals, projectedLimits } from './budget.ts';
 
 const p: any = {
   payday: 1, workDays: [1, 2, 3, 4, 5], incomes: [{ amount: 80000 }], bills: [{ amount: 13000 }], emis: [{ amount: 20000 }],
@@ -45,4 +45,10 @@ const big = [...e, { kind: 'expense', amount: 3000, countsToBudget: true, at: '2
 check('week strip follows an overspend', projectedLimits(p, big, '2026-11-15')[1].limit, dayPlan(p, big, '2026-11-16').limit);
 check('week strip without overspend', projectedLimits(p, e, '2026-11-15')[1].limit, 608);
 check('cents in income are kept', planTotals({ ...p, incomes: [{ amount: 4200.75 }] }, '2026-11-15').income, 4200.75);
+// people type their paycheck: a whole paycheck must come back out of every pay cycle
+for (const [payFrequency, pay] of [['weekly', 950], ['weekly', 1234.56], ['fortnightly', 1800], ['fortnightly', 2417.33]]) {
+  const q = { ...p, payFrequency, payAnchor: '2026-11-13', bills: [], emis: [], goals: [], routineMonthly: 0, savingsMonthly: 0, incomes: [{ amount: cents(pay * paysPerMonth({ payFrequency })) }] };
+  check(`${payFrequency} paycheck of ${pay} is all there`, cycleFlexible(q, cycleOf(q, '2026-11-15'), '2026-11-15'), Math.round(pay));
+  check(`${payFrequency} paycheck of ${pay} shows back the same`, cents(q.incomes[0].amount / paysPerMonth(q)), pay);
+}
 process.exit(fails ? 1 : 0);

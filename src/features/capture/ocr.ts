@@ -5,6 +5,8 @@
  */
 type Extractor = { isSupported: boolean; extractTextFromImage: (uri: string) => Promise<string[]> };
 
+const READ_LIMIT_MS = 20_000;
+
 let mod: Extractor | null | undefined;
 
 async function load(): Promise<Extractor | null> {
@@ -32,7 +34,12 @@ export async function extractTextFromImage(uri: string): Promise<string[]> {
     // The native module wants a plain path or a content:// URI. Shared files arrive as "file:/data/…"
     // (one slash), which the library's own "file://" stripping misses.
     const target = uri.startsWith('file:') ? decodeURI(uri.replace(/^file:\/*/, '/')) : uri;
-    const out = await m.extractTextFromImage(target);
+    // Never leave someone on "Reading…": after the limit they type the amount instead.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer in ${READ_LIMIT_MS / 1000} seconds`)), READ_LIMIT_MS);
+    });
+    const out = await Promise.race([m.extractTextFromImage(target), limit]).finally(() => clearTimeout(timer));
     return Array.isArray(out) ? out.filter((x) => typeof x === 'string') : [];
   } catch (e) {
     console.warn('[pace] text recognition failed', e instanceof Error ? e.message : String(e));

@@ -145,7 +145,7 @@ export default function Pay() {
             maximumDate={addDays(today, 60)}
           />
           <T v="small" color={C.inkMuted}>
-            {`Your budget runs ${freq === 'weekly' ? 'week to week' : 'in two-week cycles'}, from one payday to the next.${paySet && profile.payAnchor ? ` Next payday: ${prettyDate(nextPayday(profile, today))}.` : ''} You'll still enter income as a monthly amount on the next screen.`}
+            {`Your budget runs ${freq === 'weekly' ? 'week to week' : 'in two-week cycles'}, from one payday to the next.${paySet && profile.payAnchor ? ` Next payday: ${prettyDate(nextPayday(profile, today))}.` : ''}`}
           </T>
         </View>
       )}
