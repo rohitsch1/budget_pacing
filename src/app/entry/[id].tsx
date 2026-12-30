@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Switch, TextInput, View } from 'react-native';
 
 import { DateTimeField, formatWhen } from '@/components/DateTimeField';
+import { showUndo } from '@/components/undo';
 import { Button, Card, Chip, Header, Screen, T } from '@/components/ui';
 import { cleanDecimal, fmt, SYMBOL } from '@/domain/money';
 import type { Entry, EntryKind } from '@/domain/types';
@@ -50,6 +51,8 @@ function Editor({ entry }: { entry: Entry }) {
   const [counts, setCounts] = useState(entry.countsToBudget);
   const refunded = useStore((s) => (entry.refundOf ? s.entries.find((e) => e.id === entry.refundOf) : undefined));
 
+  const entries = useStore((s) => s.entries);
+  const refunds = entries.filter((e) => e.kind === 'refund' && e.refundOf === entry.id);
   const region = useStore((s) => s.profile.region);
   const parsed = Number(amount);
   const valid = Number.isFinite(parsed) && parsed > 0;
@@ -93,20 +96,15 @@ function Editor({ entry }: { entry: Entry }) {
     else router.replace('/');
   };
 
+  // No warning first: the bar on the next screen offers Undo.
   const remove = () => {
-    Alert.alert('Delete this entry?', `${fmt(entry.amount, entry.currency)}${entry.payee ? ` · ${entry.payee}` : ''} will be removed and your limits will update.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          release();
-          actions.deleteEntry(entry.id);
-          if (router.canGoBack()) router.back();
-          else router.replace('/');
-        },
-      },
-    ]);
+    release();
+    const gone = [entry, ...refunds];
+    actions.deleteEntry(entry.id);
+    const what = `${fmt(entry.amount, entry.currency)} ${entry.payee || entry.category}`;
+    showUndo(refunds.length ? `Deleted ${what} and its refund` : `Deleted ${what}`, () => actions.putBack(gone));
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
 
   const input = {

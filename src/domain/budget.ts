@@ -97,9 +97,13 @@ export function nextPayday(p: Profile, date: ISODate = todayISO()): ISODate {
 // ---------- plan totals ----------
 const sum = (xs: { amount: number }[]) => xs.reduce((a, x) => a + (Number(x.amount) || 0), 0);
 
-/** EMIs still running on `date` (endDate unset, or on/after date). */
+/** Whole cents, so sums like 10.1 + 19.9 never leave a tiny remainder that reads as "over". */
+export const cents = (n: number) => Math.round((Number(n) || 0) * 100) / 100 || 0;
+
+/** EMIs with an instalment in (or after) the pay cycle that contains `date`. The same all cycle long. */
 export function activeEmis(p: Profile, date: ISODate = todayISO()): Emi[] {
-  return p.emis.filter((e) => !e.endDate || e.endDate >= date.slice(0, 7) + '-01');
+  const { start } = cycleOf(p, date);
+  return p.emis.filter((e) => !e.endDate || e.endDate.slice(0, 10) >= start);
 }
 
 /** Whole months from `from` to `to` (at least 1). */
@@ -110,12 +114,39 @@ export function monthsUntil(from: ISODate, to: ISODate): number {
   return Math.max(1, m);
 }
 
+/** How many pay cycles have started since the cycle that contains `from`. */
+function cyclesSince(p: Profile, from: ISODate, date: ISODate): number {
+  const a = cycleOf(p, from);
+  const b = cycleOf(p, date);
+  if ((p.payFrequency ?? 'monthly') !== 'monthly' && p.payAnchor) return Math.round((daysBetweenInclusive(a.start, b.start) - 1) / b.days);
+  const x = parseISODate(a.start);
+  const y = parseISODate(b.start);
+  return (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth();
+}
+
+/**
+ * Where a goal stands on `date`. The same amount is set aside every cycle, counted from the day the goal was added
+ * or last changed (`asOf`), until it is full. `saved` is what earlier cycles (and the user) have put in so far.
+ */
+export function goalStatus(p: Profile, g: Goal, date: ISODate = todayISO()): { monthly: number; saved: number; ready: boolean } {
+  const amount = Number(g.amount) || 0;
+  const already = Number(g.saved) || 0;
+  const need = Math.max(0, amount - already);
+  const made = (g.asOf || g.createdAt || date).slice(0, 10);
+  const from = made > date ? date : made;
+  const cycle = cycleOf(p, from);
+  const perMonth = (p.payFrequency ?? 'monthly') !== 'monthly' && p.payAnchor ? 365 / (12 * cycle.days) : 1; // one cycle's share → a month's
+  const times = perMonth === 1 ? monthsUntil(from, g.targetDate) : Math.max(1, Math.floor((daysBetweenInclusive(cycle.start, g.targetDate) - 1) / cycle.days) + 1);
+  const full = Math.ceil((need / times) * perMonth - 1e-9);
+  const share = full / perMonth;
+  const before = Math.min(need, share * Math.max(0, cyclesSince(p, from, date)));
+  const now = Math.min(share, need - before);
+  return { monthly: Math.max(0, Math.ceil(now * perMonth - 1e-9)), saved: cents(already + before), ready: need - before < 0.005 || (g.targetDate <= date && need - before - now < 0.005) };
+}
+
 /** Monthly amount Daysure sets aside for a goal so it's ready by its target date. */
-export function goalMonthly(g: Goal, date: ISODate = todayISO()): number {
-  const left = Math.max(0, (Number(g.amount) || 0) - (Number(g.saved) || 0));
-  if (left <= 0) return 0;
-  if (g.targetDate <= date) return left;
-  return Math.ceil(left / monthsUntil(date, g.targetDate));
+export function goalMonthly(p: Profile, g: Goal, date: ISODate = todayISO()): number {
+  return goalStatus(p, g, date).monthly;
 }
 
 /** Months between today and an EMI end date, for "N months left" copy. null if unknown. */
@@ -134,8 +165,8 @@ export function planTotals(p: Profile, date: ISODate = todayISO()) {
   const emis = sum(activeEmis(p, date));
   const routine = p.routineMonthly || 0;
   const savings = p.savingsMonthly || 0;
-  const goals = (p.goals ?? []).reduce((a, g) => a + goalMonthly(g, date), 0);
-  const flexible = income - bills - emis - routine - savings - goals;
+  const goals = (p.goals ?? []).reduce((a, g) => a + goalMonthly(p, g, date), 0);
+  const flexible = cents(income - bills - emis - routine - savings - goals);
   return { income, incomeEntered, irregularBuffer: incomeEntered - income, bills, emis, routine, savings, goals, flexible };
 }
 
@@ -173,6 +204,8 @@ export interface DayPlan {
   weekendDaysLeft: number;
   workDaysLeft: number;
   extrasReserved: number; // all extras for today..end
+  /** 1, or less when there isn't enough left to cover every extra */
+  extraShare: number;
   extraToday: number;
   extraTodayLabel: string | null;
   weightToday: number;
@@ -208,22 +241,27 @@ export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()
     // auto (joined mid-cycle): the remaining days' share of the *current* plan, so later plan edits still apply.
     base = p.start.auto
       ? Math.round((full * daysBetweenInclusive(p.start.date, cycle.end)) / cycle.days)
-      : p.start.flexibleLeft;
+      : p.start.flexibleLeft + (p.start.loggedThen ?? 0);
     countFrom = p.start.date;
   }
 
   let spentBefore = 0;
   let spentToday = 0;
+  const boughtToday = new Set(entries.filter((e) => e.kind === 'expense' && e.countsToBudget && entryDate(e) === date).map((e) => e.id));
   for (const e of entries) {
     const d = entryDate(e);
     if (d < countFrom || d > cycle.end) continue;
     const eff = spendEffect(e);
-    // Money coming back today (payback/refund/income) is spread over all remaining days, not just today.
-    if (d < date || (d === date && eff < 0)) spentBefore += eff;
+    // Money coming back today (payback/refund/income) is spread over all remaining days, not just today,
+    // unless it undoes something bought today.
+    const undoesToday = e.kind === 'refund' && !!e.refundOf && boughtToday.has(e.refundOf);
+    if (d < date || (d === date && eff < 0 && !undoesToday)) spentBefore += eff;
     else if (d === date) spentToday += eff;
   }
 
-  const remaining = base - spentBefore;
+  spentBefore = cents(spentBefore);
+  spentToday = cents(spentToday);
+  const remaining = cents(base - spentBefore);
   const ww = p.weekendWeight || 1.6;
   let sumWeights = 0;
   let extrasReserved = 0;
@@ -238,21 +276,54 @@ export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()
     extrasReserved += x.amount;
     if (x.amount && d !== date) upcomingExtras.push({ date: d, amount: x.amount, label: x.label ?? '' });
   }
+  // Extras can't promise money that isn't there: when they don't fit, each gets the same part of what is left.
+  const have = Math.max(0, remaining);
+  const extraShare = extrasReserved > have ? have / extrasReserved : 1;
+  extrasReserved = cents(extrasReserved * extraShare);
   const pool = Math.max(0, remaining - extrasReserved);
   const perUnit = sumWeights > 0 ? pool / sumWeights : 0;
   const weightToday = isWorkDay(p, date) ? 1 : ww;
   const xt = extrasFor(p, date);
-  const limit = Math.max(0, Math.round(perUnit * weightToday + xt.amount));
-  const left = limit - spentToday;
+  const extraToday = cents(xt.amount * extraShare);
+  // rounded to whole money, but never above what is left for the cycle
+  const limit = Math.min(Math.round(perUnit * weightToday + xt.amount * extraShare + 1e-9), Math.floor(have));
+  const left = cents(limit - spentToday);
   const status: DayPlan['status'] = left < 0 ? 'over' : left < limit * 0.2 ? 'tight' : 'ok';
 
   return {
     date, cycle, flexibleTotal: base, spentBefore, remaining,
     daysLeft: daysBetweenInclusive(date, cycle.end), weekendDaysLeft, workDaysLeft,
-    extrasReserved, extraToday: xt.amount, extraTodayLabel: xt.label,
+    extrasReserved, extraShare, extraToday, extraTodayLabel: xt.label,
     weightToday, sumWeights, perWorkDay: Math.round(perUnit), perWeekendDay: Math.round(perUnit * ww),
     limit, spentToday, left, status, upcomingExtras,
   };
+}
+
+/** Any later day's limit under this plan (before rounding). Every screen that looks ahead uses this. */
+export function limitOn(p: Profile, plan: DayPlan, d: ISODate, pool = Math.max(0, plan.remaining - plan.extrasReserved)): number {
+  const per = plan.sumWeights > 0 ? pool / plan.sumWeights : 0;
+  return per * (isWorkDay(p, d) ? 1 : p.weekendWeight || 1.6) + extrasFor(p, d).amount * plan.extraShare;
+}
+
+/** "This is what I really have left right now": what is already logged that day is not taken off twice. */
+export function startFrom(left: number, entries: Entry[], date: ISODate = todayISO()): NonNullable<Profile['start']> {
+  const loggedThen = cents(entries.reduce((a, e) => (entryDate(e) === date ? a + spendEffect(e) : a), 0));
+  return { date, flexibleLeft: left, auto: false, ...(loggedThen ? { loggedThen } : {}) };
+}
+
+/** Delete an entry. A refund makes no sense without its purchase, so it goes too. */
+export function withoutEntry(entries: Entry[], id: string): Entry[] {
+  return entries.filter((e) => e.id !== id && !(e.kind === 'refund' && e.refundOf === id));
+}
+
+/** Change an entry. A refund counts toward the budget exactly when its purchase does. */
+export function withEntryPatch(entries: Entry[], id: string, patch: Partial<Entry>): Entry[] {
+  const old = entries.find((e) => e.id === id);
+  const counts = patch.countsToBudget;
+  const follow = !!old && old.kind === 'expense' && counts !== undefined && counts !== old.countsToBudget;
+  return entries.map((e) =>
+    e.id === id ? { ...e, ...patch } : follow && e.kind === 'refund' && e.refundOf === id ? { ...e, countsToBudget: counts } : e,
+  );
 }
 
 /**
@@ -262,14 +333,15 @@ export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()
 export function projectedLimits(p: Profile, entries: Entry[], date: ISODate = todayISO(), count = 7) {
   const plan = dayPlan(p, entries, date);
   const next = plan.left < 0 && addDays(date, 1) <= plan.cycle.end ? dayPlan(p, entries, addDays(date, 1)) : plan;
-  const perUnit = next.sumWeights > 0 ? Math.max(0, next.remaining - next.extrasReserved) / next.sumWeights : 0;
   const out: { date: ISODate; limit: number; work: boolean; extra: number }[] = [];
   for (let i = 0; i < count; i++) {
     const d = addDays(date, i);
     if (d > plan.cycle.end) break;
     const work = isWorkDay(p, d);
     const x = extrasFor(p, d).amount;
-    out.push({ date: d, work, extra: x, limit: i === 0 ? plan.limit : Math.round(perUnit * (work ? 1 : p.weekendWeight || 1.6) + x) });
+    // tomorrow's own plan already has the whole-money cap, so it is used as it is
+    const limit = i === 0 ? plan.limit : i === 1 && next !== plan ? next.limit : Math.round(limitOn(p, next, d));
+    out.push({ date: d, work, extra: x, limit });
   }
   return out;
 }

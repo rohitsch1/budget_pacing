@@ -171,7 +171,7 @@ export function mergeIntoExisting(sid: string | null | undefined, entryId: strin
 }
 
 /** Today's "left" before/after a hypothetical entry, using the budget engine. */
-export function impactOf(draft: { kind: EntryKind; amount: number; at?: string | null; countsToBudget?: boolean } | null) {
+export function impactOf(draft: { kind: EntryKind; amount: number; at?: string | null; countsToBudget?: boolean; refundOf?: string } | null) {
   const { profile, entries } = getState();
   const today = todayISO();
   const before = dayPlan(profile, entries, today);
@@ -186,6 +186,7 @@ export function impactOf(draft: { kind: EntryKind; amount: number; at?: string |
     at: draft.at ?? localNowISO(),
     createdAt: new Date().toISOString(),
     countsToBudget: true,
+    refundOf: draft.refundOf,
   };
   const after = dayPlan(profile, [fake, ...entries], today);
   return { before, after };

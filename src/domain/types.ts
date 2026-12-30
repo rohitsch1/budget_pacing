@@ -39,6 +39,8 @@ export interface Goal {
   /** already put aside for this goal */
   saved: number;
   createdAt: string;
+  /** ISO date `saved` was true and the monthly amount is worked out from (set again on every change). Default: createdAt */
+  asOf?: string;
 }
 
 export interface DayExtra {
@@ -78,7 +80,7 @@ export interface Profile {
    * Optional "where you stand today" override: money left for flexible spending
    * for the rest of the current cycle, as of `startDate` (ISO yyyy-mm-dd).
    */
-  start?: { date: string; flexibleLeft: number; auto?: boolean } | null;
+  start?: { date: string; flexibleLeft: number; auto?: boolean; /** net spends already logged that day when it was typed */ loggedThen?: number } | null;
   /** savings the user already has (onboarding "where you stand") */
   savedSoFar?: number;
   debts?: Debt[];

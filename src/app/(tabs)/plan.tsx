@@ -9,6 +9,7 @@ import {
   dayPlan,
   emiMonthsLeft,
   goalMonthly,
+  goalStatus,
   parseISODate,
   planTotals,
   prettyDate,
@@ -348,7 +349,7 @@ function Week() {
 function SavingsGoals() {
   const { profile, plan, cur } = usePlan();
   const goals = profile.goals ?? [];
-  const goalsMonthly = goals.reduce((a, g) => a + goalMonthly(g, plan.date), 0);
+  const goalsMonthly = goals.reduce((a, g) => a + goalMonthly(profile, g, plan.date), 0);
   const saved = profile.savedSoFar ?? 0;
   return (
     <>
@@ -377,7 +378,7 @@ function SavingsGoals() {
         <ListCard>
           <Row label="Set aside for goals" sub="Every month, kept out of your daily limit" value={fmt(goalsMonthly, cur)} strong last={!goals.length} />
           {goals.map((g, i) => {
-            const per = goalMonthly(g, plan.date);
+            const { monthly: per, saved: put, ready } = goalStatus(profile, g, plan.date);
             return (
               <View key={g.id} style={{ paddingVertical: 10, gap: 6, borderBottomWidth: i === goals.length - 1 ? 0 : 1, borderBottomColor: C.lineSoft }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -385,12 +386,12 @@ function SavingsGoals() {
                     {g.name}
                   </T>
                   <T v="caption" color={C.inkMuted}>
-                    {per > 0 ? `${fmt(per, cur)}/month · by ${shortDay(g.targetDate)}` : 'Ready'}
+                    {!ready ? `${fmt(per, cur)}/month · by ${shortDay(g.targetDate)}` : 'Ready'}
                   </T>
                 </View>
-                <Bar value={g.amount > 0 ? g.saved / g.amount : 0} color={per > 0 ? C.mint : C.ok} height={6} />
+                <Bar value={ready ? 1 : g.amount > 0 ? put / g.amount : 0} color={ready ? C.ok : C.mint} height={6} />
                 <T v="caption" color={C.inkMuted}>
-                  {`${fmt(g.saved, cur)} of ${fmt(g.amount, cur)}`}
+                  {`${fmt(ready ? g.amount : put, cur)} of ${fmt(g.amount, cur)}`}
                 </T>
               </View>
             );

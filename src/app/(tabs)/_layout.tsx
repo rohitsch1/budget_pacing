@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, T } from '@/components/ui';
+import { UndoBar } from '@/components/undo';
 import { C, F } from '@/theme/tokens';
 
 const TABS: { name: string; label: string; icon: string }[] = [
@@ -18,13 +19,16 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.paper } }}
       tabBar={({ state, navigateToTab }) => (
-        <TabBar
+        <>
+          <UndoBar />
+          <TabBar
           state={state}
           navigate={(n) => {
             const route = state.routes.find((r) => r.name === n);
             if (route) navigateToTab(route.key);
           }}
-        />
+          />
+        </>
       )}>
       {TABS.map((t) => (
         <Tabs.Screen key={t.name} name={t.name} options={{ title: t.label }} />

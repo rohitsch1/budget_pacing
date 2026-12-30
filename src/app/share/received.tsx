@@ -53,7 +53,7 @@ export default function ShareReceived() {
   const kind: EntryKind = pick === 'refund' ? 'refund' : pick === 'income' ? 'income' : 'payback';
   // a refund of a planned bill/EMI stays out of the daily limit, like the purchase did
   const counts = pick === 'refund' && refundOf ? refundOf.countsToBudget : true;
-  const { before, after } = impactOf(!pick || pick === 'skip' ? null : { kind, amount, at: p.at, countsToBudget: counts });
+  const { before, after } = impactOf(!pick || pick === 'skip' ? null : { kind, amount, at: p.at, countsToBudget: counts, refundOf: refundOf?.id });
   const perDay = after.perWorkDay - before.perWorkDay;
 
   const recent = refundCandidates(entries, amount, p.at);

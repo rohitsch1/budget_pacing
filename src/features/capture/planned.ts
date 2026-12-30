@@ -9,7 +9,7 @@ export interface PlannedMatch {
   id: string;
   name: string;
   amount: number;
-  kind: 'bill' | 'emi';
+  kind: 'bill' | 'emi' | 'goal';
   /** the payee (or the category) also points at this item, not just the amount */
   strong: boolean;
 }
@@ -37,6 +37,7 @@ export function matchPlanned(p: Profile, amount: number, payee?: string | null, 
   const items: PlannedMatch[] = [
     ...p.bills.map((b) => ({ id: b.id, name: b.name, amount: Number(b.amount) || 0, kind: 'bill' as const, strong: false })),
     ...activeEmis(p).map((e) => ({ id: e.id, name: e.name, amount: Number(e.amount) || 0, kind: 'emi' as const, strong: false })),
+    ...(p.goals ?? []).map((g) => ({ id: g.id, name: g.name, amount: Number(g.amount) || 0, kind: 'goal' as const, strong: false })),
   ];
   let best: PlannedMatch | null = null;
   let bestScore = Infinity;
@@ -44,7 +45,7 @@ export function matchPlanned(p: Profile, amount: number, payee?: string | null, 
     if (it.amount <= 0) continue;
     const diff = Math.abs(it.amount - amount) / it.amount;
     const strong = namesMatch(payee, it.name);
-    if (diff > (strong && category === 'Bills' ? 0.5 : 0.02)) continue;
+    if (diff > (strong && (category === 'Bills' || it.kind === 'goal') ? 0.5 : 0.02)) continue;
     const score = diff - (strong ? 1 : 0);
     if (score < bestScore) {
       bestScore = score;
@@ -60,7 +61,7 @@ export function matchPlanned(p: Profile, amount: number, payee?: string | null, 
  */
 export function suggestPlanned(p: Profile, amount: number, payee: string | null | undefined, category: string | null | undefined): boolean {
   const m = matchPlanned(p, amount, payee, category);
-  return !!m && (m.strong || category === 'Bills');
+  return !!m && (m.strong || (category === 'Bills' && m.kind !== 'goal'));
 }
 
 /** The line under the "Already in my plan" switch. */

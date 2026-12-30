@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { Bar, Button, Card, Header, Icon, Screen, T } from '@/components/ui';
-import { addDays, goalMonthly, prettyDate } from '@/domain/budget';
+import { addDays, goalMonthly, goalStatus, prettyDate, todayISO } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import type { CurrencyCode, Goal } from '@/domain/types';
@@ -15,13 +15,14 @@ import { C, F } from '@/theme/tokens';
 
 const saveGoals = (goals: Goal[]) => actions.updateProfile({ goals });
 
-/** Goals & planned purchases: Daysure sets aside goalMonthly(g) every month until each target date. */
+/** Goals & planned purchases: Daysure sets the same amount aside every month until each target date. */
 export default function Goals() {
-  const goals = useStore((s) => s.profile.goals ?? []);
+  const profile = useStore((s) => s.profile);
+  const goals = profile.goals ?? [];
   const cur = useStore((s) => s.profile.currency);
   const [editing, setEditing] = useState<string | null>(null); // goal id or 'new'
   const today = useToday();
-  const monthly = goals.reduce((a, g) => a + goalMonthly(g, today), 0);
+  const monthly = goals.reduce((a, g) => a + goalMonthly(profile, g, today), 0);
 
   return (
     <Screen scroll>
@@ -62,14 +63,13 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
   const [adding, setAdding] = useState(false);
   const [amt, setAmt] = useState<number | null>(null);
   const today = useToday();
-  const per = goalMonthly(g, today);
-  const done = g.saved >= g.amount;
-  const late = !done && g.targetDate < today;
+  const profile = useStore((s) => s.profile);
+  const { monthly: per, saved, ready: done } = goalStatus(profile, g, today);
 
   const addMoney = () => {
     if (!amt) return;
     const goals = getState().profile.goals ?? [];
-    saveGoals(goals.map((x) => (x.id === g.id ? { ...x, saved: (Number(x.saved) || 0) + amt } : x)));
+    saveGoals(goals.map((x) => (x.id === g.id ? { ...x, saved: saved + amt, asOf: todayISO() } : x)));
     setAmt(null);
     setAdding(false);
   };
@@ -96,17 +96,20 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
           <Icon name="trash" size={18} color={C.coralInk} />
         </Pressable>
       </View>
-      <Bar value={g.amount > 0 ? g.saved / g.amount : 0} color={done ? C.ok : C.mint} />
+      <Bar value={done ? 1 : g.amount > 0 ? saved / g.amount : 0} color={done ? C.ok : C.mint} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
         <T v="small" style={{ fontFamily: F.bodySemi }}>
-          {`${fmt(g.saved, cur)} of ${fmt(g.amount, cur)}`}
+          {`${fmt(done ? g.amount : saved, cur)} of ${fmt(g.amount, cur)}`}
         </T>
-        <T v="small" color={done ? C.ok : late ? C.coralInk : C.inkMuted}>
-          {done ? 'Ready' : late ? `${fmt(per, cur)} still to go` : `Daysure sets aside ${fmt(per, cur)} a month`}
+        <T v="small" color={done ? C.ok : C.inkMuted}>
+          {done ? 'Ready' : `+${fmt(per, cur)} a month`}
         </T>
       </View>
       {adding ? (
         <View style={{ gap: 8 }}>
+          <T v="caption" color={C.inkMuted}>
+            Only for money on top of the monthly amount. The monthly amount is counted for you.
+          </T>
           <AmountInput label={`Add money to ${g.name}`} value={amt} onChange={setAmt} currency={cur} autoFocus />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button small kind="secondary" label="Cancel" onPress={() => { setAdding(false); setAmt(null); }} style={{ flex: 1 }} />
@@ -114,7 +117,7 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
           </View>
         </View>
       ) : !done ? (
-        <LinkText label="Add money" icon="plus" onPress={() => setAdding(true)} />
+        <LinkText label="Add extra money" icon="plus" onPress={() => setAdding(true)} />
       ) : null}
     </Card>
   );
@@ -122,9 +125,10 @@ function GoalCard({ goal: g, cur, onEdit }: { goal: Goal; cur: CurrencyCode; onE
 
 function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDone: () => void }) {
   const today = useToday();
+  const profile = useStore((s) => s.profile);
   const [name, setName] = useState(goal?.name ?? '');
   const [amount, setAmount] = useState<number | null>(goal?.amount ?? null);
-  const [saved, setSaved] = useState<number | null>(goal?.saved || null);
+  const [saved, setSaved] = useState<number | null>(() => (goal && goalStatus(profile, goal, today).saved) || null);
   const [date, setDate] = useState<string>(goal?.targetDate ?? addDays(today, 180));
   const full = !!amount && (saved ?? 0) >= amount;
   const ok = name.trim().length > 0 && !!amount && (full || date > today);
@@ -140,6 +144,7 @@ function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDon
       saved: saved ?? 0,
       targetDate: date,
       createdAt: goal?.createdAt ?? new Date().toISOString(),
+      asOf: today,
     };
     saveGoals(goal ? goals.map((x) => (x.id === goal.id ? next : x)) : [...goals, next]);
     onDone();
@@ -168,7 +173,7 @@ function GoalForm({ goal, cur, onDone }: { goal?: Goal; cur: CurrencyCode; onDon
         </T>
       ) : (
         <T v="small" color={C.inkMuted}>
-          {goalMonthly(preview, today) > 0 ? `Daysure will set aside ${fmt(goalMonthly(preview, today), cur)} a month for this.` : 'Already fully saved.'}
+          {goalMonthly(profile, preview, today) > 0 ? `Daysure will set aside ${fmt(goalMonthly(profile, preview, today), cur)} a month for this.` : 'Already fully saved.'}
         </T>
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -17,6 +17,9 @@ const check = (name: string, got: boolean, want: boolean) => {
   if (got !== want) fails++;
   console.log(`${got === want ? 'ok  ' : 'FAIL'} ${name}`);
 };
+const saver = { ...p, goals: [{ id: 'g', name: 'Road bike', amount: 500, saved: 0, targetDate: '2027-03-01', createdAt: '' }] };
+check('buying what a goal saved for is planned', suggestPlanned(saver, 480, 'Bike World', 'Shopping'), true);
+check('the same amount as a goal elsewhere counts toward today', suggestPlanned(saver, 500, 'Target', 'Shopping'), false);
 check('same amount in Shopping counts toward today', suggestPlanned(p, 60, '', 'Shopping'), false);
 check('same amount with another payee counts', suggestPlanned(p, 60, 'Nike', 'Shopping'), false);
 check('same amount in Bills is planned', suggestPlanned(p, 60, '', 'Bills'), true);

@@ -24,7 +24,7 @@ export function fmt(
 ): string {
   const neg = value < 0;
   const abs = Math.abs(value);
-  const decimals = opts.decimals ?? (currency !== 'INR' && abs % 1 !== 0);
+  const decimals = opts.decimals ?? (abs % 1 !== 0 && (currency !== 'INR' || abs < 1)); // under a rupee: show it, not "₹0"
   const fixed = decimals ? abs.toFixed(2) : Math.round(abs).toString();
   const [i, d] = fixed.split('.');
   const body = group(i, currency === 'INR') + (d ? '.' + d : '');

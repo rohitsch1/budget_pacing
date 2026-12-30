@@ -5,15 +5,17 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { DateTimeField } from '@/components/DateTimeField';
+import { showUndo } from '@/components/undo';
 import { Button, Chip, Header, Icon, Keypad, Screen, T } from '@/components/ui';
-import { addDays, todayISO } from '@/domain/budget';
+import { addDays, dayPlan, todayISO } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import { loanWords } from '@/domain/words';
 import type { Entry } from '@/domain/types';
 import { impactOf, localNowISO } from '@/features/capture/pipeline';
 import { matchPlanned, plannedHint, suggestPlanned } from '@/features/capture/planned';
+import { repeatSpends, usualCategory, type Repeat } from '@/features/capture/repeats';
 import { CategoryPicker, ImpactPill, PlannedToggle, TextLink, typedAmount } from '@/features/capture/ui';
-import { actions, useStore } from '@/store';
+import { actions, getState, useStore } from '@/store';
 import { C, F, R } from '@/theme/tokens';
 
 type Method = { label: string; tag?: Entry['methodTag'] };
@@ -27,7 +29,7 @@ export default function AddExpense() {
   const methods = profile.region === 'IN' ? METHODS_IN : METHODS_US;
 
   const [amt, setAmt] = useState('');
-  const [cat, setCat] = useState<string>('');
+  const [catPick, setCat] = useState<string>('');
   const [note, setNote] = useState('');
   const [payee, setPayee] = useState('');
   // starts on what was used last time, or unanswered
@@ -38,6 +40,16 @@ export default function AddExpense() {
   const [plannedChoice, setPlannedChoice] = useState<boolean | null>(null);
   const [picking, setPicking] = useState(false);
 
+  const cat = catPick || usualCategory(entries, payee) || '';
+  const repeats = repeatSpends(entries, todayISO(), currency);
+  const again = (r: Repeat) => {
+    setAmt(Number.isInteger(r.amount) ? String(r.amount) : r.amount.toFixed(2));
+    setCat(r.category);
+    setPayee(r.payee ?? '');
+    setNote(r.note ?? '');
+    const i = methods.findIndex((x) => x.label === r.method);
+    if (i >= 0) setMi(i);
+  };
   const n = parseFloat(amt || '0') || 0;
   const yesterdayAt = `${addDays(todayISO(), -1)}T20:00:00`;
   const at = picked ?? localNowISO();
@@ -51,7 +63,7 @@ export default function AddExpense() {
   const save = () => {
     if (!n || !cat) return;
     const m: Method | undefined = methods[mi];
-    actions.addEntry({
+    const added = actions.addEntry({
       kind: 'expense',
       amount: n,
       currency,
@@ -64,6 +76,9 @@ export default function AddExpense() {
       at: picked ?? localNowISO(),
       countsToBudget: !planned,
     });
+    const s = getState();
+    const { left } = dayPlan(s.profile, s.entries);
+    showUndo(`Added ${fmt(n, currency)} · ${left < 0 ? `${fmt(-left, currency)} over today` : `${fmt(left, currency)} left today`}`, () => actions.deleteEntry(added.id));
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -129,6 +144,12 @@ export default function AddExpense() {
               Planned payment, today stays the same
             </T>
           </View>
+        ) : !n && repeats.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ alignSelf: 'stretch', flexGrow: 0, marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, flexGrow: 1, justifyContent: 'center' }}>
+            {repeats.map((r) => (
+              <Chip key={r.key} label={`${r.label} ${fmt(r.amount, currency)}`} onPress={() => again(r)} style={{ height: 34 }} />
+            ))}
+          </ScrollView>
         ) : (
           <ImpactPill left={after.left} currency={currency} empty={!n} />
         )}
@@ -182,7 +203,7 @@ export default function AddExpense() {
         <PlannedToggle
           value={planned}
           onChange={setPlannedChoice}
-          hint={plannedHint(profile, match, planned, cat, match?.kind === 'emi' ? loanWords(profile.region).one : 'bill', match ? fmt(match.amount, currency) : '')}
+          hint={plannedHint(profile, match, planned, cat, match?.kind === 'emi' ? loanWords(profile.region).one : match?.kind === 'goal' ? 'goal' : 'bill', match ? fmt(match.amount, currency) : '')}
         />
       </ScrollView>
 

@@ -181,7 +181,7 @@ export function buildInsights(p: Profile, entries: Entry[], plan: DayPlan, today
         id: 'pace',
         kicker: 'WORTH KNOWING',
         title: `You're ${fmt(diff, cur)} behind plan, so work-day limits ${now < before ? `dropped from ${fmt(before, cur)} to ${fmt(now, cur)}` : `are ${fmt(now, cur)}`}.`,
-        body: `${soFar} Bills and savings are still safe.`,
+        body: `${soFar} ${plan.flexibleTotal - plan.spentBefore - plan.spentToday < 0 ? "That's more than this cycle had, so the rest comes from savings or bills." : 'Bills and savings are still safe.'}`,
       });
     } else {
       cards.push({

@@ -1,14 +1,14 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, SectionList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Chip, Icon, Pill, T } from '@/components/ui';
-import { addDays, categoriesFor, dayPlan, entryDate, parseISODate, prettyDate, WEEKDAY_SHORT, type ISODate } from '@/domain/budget';
+import { addDays, categoriesFor, dateRange, dayPlan, entryDate, parseISODate, prettyDate, WEEKDAY_SHORT, type ISODate } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
 import type { Entry } from '@/domain/types';
-import { EntryRow, PendingBanner } from '@/features/core/components';
+import { EntryRow, LinkText, PendingBanner } from '@/features/core/components';
 import { entryTitle, isMoneyIn, planTotalsEmpty } from '@/features/core/helpers';
 import { useStore } from '@/store';
 import { C, F, R, catStyle } from '@/theme/tokens';
@@ -55,8 +55,25 @@ export default function Activity() {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [cat, setCat] = useState<string | null>(null);
+  const [range, setRange] = useState<{ from: ISODate; to: ISODate } | null>(null);
+  // Opened from a category in Insights: show just those spends. `at` makes every tap count, even on the same category.
+  const link = useLocalSearchParams<{ cat?: string; from?: string; to?: string; at?: string }>();
+  const [seen, setSeen] = useState<string | undefined>(undefined);
+  if (link.at && link.at !== seen) {
+    setSeen(link.at);
+    setQuery('');
+    setKind('spent');
+    setCat(link.cat ?? null);
+    setRange(link.from && link.to ? { from: link.from, to: link.to } : null);
+  }
+  const clear = () => {
+    setQuery('');
+    setKind('all');
+    setCat(null);
+    setRange(null);
+  };
   const categories = useMemo(() => categoriesFor(profile), [profile]);
-  const filtered = query.trim() !== '' || kind !== 'all' || cat !== null;
+  const filtered = query.trim() !== '' || kind !== 'all' || cat !== null || range !== null;
 
   const today = useToday();
   const sections = useMemo<Section[]>(() => {
@@ -65,6 +82,7 @@ export default function Activity() {
     for (const e of entries) {
       if (!matches(e, query) || !kindMatches(e, kind) || (cat && e.category !== cat)) continue;
       const d = entryDate(e);
+      if (range && (d < range.from || d > range.to)) continue;
       const list = byDay.get(d);
       if (list) list.push(e);
       else byDay.set(d, [e]);
@@ -86,7 +104,7 @@ export default function Activity() {
         }
         return { date: d, title, result, data };
       });
-  }, [entries, profile, query, kind, cat, today]);
+  }, [entries, profile, query, kind, cat, range, today]);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.paper }}>
@@ -129,6 +147,14 @@ export default function Activity() {
                 <Chip key={c} icon={catStyle(c).icon} label={c} selected={cat === c} onPress={() => setCat(cat === c ? null : c)} />
               ))}
             </ScrollView>
+            {range ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <T v="small" color={C.inkMuted} style={{ flex: 1 }}>
+                  {`${cat ?? 'All spends'}, ${dateRange(range.from, range.to)}`}
+                </T>
+                <LinkText label="Show everything" onPress={clear} />
+              </View>
+            ) : null}
             <PendingBanner />
           </View>
         }

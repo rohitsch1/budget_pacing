@@ -4,11 +4,12 @@
 import {
   activeEmis,
   addDays,
+  cents,
   cycleOf,
   dayPlan,
   daysBetweenInclusive,
   entryDate,
-  extrasFor,
+  limitOn,
   isWorkDay,
   clock,
   dateRange,
@@ -122,10 +123,12 @@ export interface DueItem {
 /** Bills + EMIs due in the cycle that contains `date`, split into upcoming (>= date) and passed. */
 export function billsInCycle(p: Profile, plan: DayPlan) {
   const all: DueItem[] = [];
-  const add = (x: { id: string; name: string; amount: number; dueDay: number; monthsLeft?: number | null }, kind: DueItem['kind']) => {
-    // due date inside this cycle: next occurrence from cycle start
-    const d = nextDue(x.dueDay, plan.cycle.start);
-    if (d <= plan.cycle.end) all.push({ id: x.id, name: x.name, amount: Number(x.amount) || 0, date: d, kind, monthsLeft: x.monthsLeft });
+  const add = (x: { id: string; name: string; amount: number; dueDay: number; monthsLeft?: number | null; endDate?: string | null }, kind: DueItem['kind']) => {
+    // every due date inside this cycle (a cycle around the end of February can hold two)
+    for (let d = nextDue(x.dueDay, plan.cycle.start); d <= plan.cycle.end; d = nextDue(x.dueDay, addDays(d, 1))) {
+      if (x.endDate && d > x.endDate.slice(0, 10)) break;
+      all.push({ id: x.id, name: x.name, amount: Number(x.amount) || 0, date: d, kind, monthsLeft: x.monthsLeft });
+    }
   };
   p.bills.forEach((b) => add(b, 'bill'));
   activeEmis(p, plan.date).forEach((b) => add(b, 'emi'));
@@ -141,8 +144,8 @@ export function entriesOn(entries: Entry[], date: ISODate) {
 }
 
 export function cycleSummary(plan: DayPlan) {
-  const spent = plan.spentBefore + plan.spentToday;
-  const left = plan.flexibleTotal - spent;
+  const spent = cents(plan.spentBefore + plan.spentToday);
+  const left = cents(plan.flexibleTotal - spent);
   const dayIndex = daysBetweenInclusive(plan.cycle.start, plan.date);
   const fraction = plan.flexibleTotal > 0 ? spent / plan.flexibleTotal : 0;
   return { spent, left, dayIndex, fraction };
@@ -158,10 +161,11 @@ export function overPlan(p: Profile, entries: Entry[], plan: DayPlan) {
   const over = -plan.left;
   const t = dayPlan(p, entries, tomorrow);
   const pool = Math.max(0, t.remaining - t.extrasReserved);
-  const perNow = t.sumWeights > 0 ? pool / t.sumWeights : 0;
-  const perWas = t.sumWeights > 0 ? (pool + over) / t.sumWeights : 0;
-  const ww = p.weekendWeight || 1.6;
-  const limitOn = (d: ISODate, per: number) => Math.round(per * (isWorkDay(p, d) ? 1 : ww) + extrasFor(p, d).amount);
+  // what tomorrow would have been had today ended exactly on its limit
+  const was = dayPlan(p, [{ id: 'even', kind: 'payback', amount: over, currency: p.currency, category: 'Income', source: 'manual', at: plan.date, createdAt: '', countsToBudget: true }, ...entries], tomorrow);
+  const poolWas = Math.max(0, was.remaining - was.extrasReserved);
+  const now = (d: ISODate) => Math.round(limitOn(p, t, d, pool));
+  const before = (d: ISODate) => Math.round(limitOn(p, was, d, poolWas));
   const tomorrowWork = isWorkDay(p, tomorrow);
   // next day of the other kind
   let other: ISODate | null = null;
@@ -175,13 +179,13 @@ export function overPlan(p: Profile, entries: Entry[], plan: DayPlan) {
     over,
     daysLeft: t.daysLeft,
     tomorrow,
-    tomorrowNow: limitOn(tomorrow, perNow),
-    tomorrowWas: limitOn(tomorrow, perWas),
+    tomorrowNow: t.limit,
+    tomorrowWas: was.limit,
     other,
     otherIsWork: !tomorrowWork,
-    otherNow: other ? limitOn(other, perNow) : 0,
-    otherWas: other ? limitOn(other, perWas) : 0,
-    lessPerWorkDay: Math.round(perWas) - Math.round(perNow),
+    otherNow: other ? now(other) : 0,
+    otherWas: other ? before(other) : 0,
+    lessPerWorkDay: was.perWorkDay - t.perWorkDay,
   };
 }
 
@@ -190,12 +194,9 @@ export function overPlan(p: Profile, entries: Entry[], plan: DayPlan) {
 export function plannedDailyLimits(p: Profile, plan: DayPlan): Map<ISODate, number> {
   const from = countFrom(p, plan);
   const base = dayPlan(p, [], from);
-  const ww = p.weekendWeight || 1.6;
-  const pool = Math.max(0, base.remaining - base.extrasReserved);
-  const per = base.sumWeights > 0 ? pool / base.sumWeights : 0;
   const out = new Map<ISODate, number>();
   for (let d = from; d <= plan.cycle.end; d = addDays(d, 1)) {
-    out.set(d, per * (isWorkDay(p, d) ? 1 : ww) + extrasFor(p, d).amount);
+    out.set(d, limitOn(p, base, d));
   }
   return out;
 }
@@ -205,7 +206,7 @@ export function spentByDay(entries: Entry[], from: ISODate, to: ISODate): Map<IS
   for (const e of entries) {
     const d = entryDate(e);
     if (d < from || d > to) continue;
-    m.set(d, (m.get(d) ?? 0) + spendEffect(e));
+    m.set(d, cents((m.get(d) ?? 0) + spendEffect(e)));
   }
   return m;
 }
@@ -232,7 +233,7 @@ export interface LowMoney {
  */
 export function lowMoney(p: Profile, entries: Entry[], plan: DayPlan): LowMoney | null {
   if (planTotalsEmpty(p)) return null;
-  const left = plan.flexibleTotal - plan.spentBefore - plan.spentToday;
+  const left = cents(plan.flexibleTotal - plan.spentBefore - plan.spentToday);
   const perDay = plan.daysLeft > 0 ? Math.max(0, Math.round(left / plan.daysLeft)) : 0;
   const base = { perDay, daysLeft: plan.daysLeft };
   if (planTotals(p, plan.date).flexible < 0) {

@@ -19,6 +19,12 @@ const STATUS = {
   over: { label: 'Over today', bg: C.coralSoft, fg: C.coralInk },
 } as const;
 
+/** Room for cents and long amounts inside the arc. */
+function bigSize(text: string) {
+  const fontSize = text.length <= 5 ? 56 : text.length <= 7 ? 46 : text.length <= 9 ? 38 : 30;
+  return { fontSize, lineHeight: fontSize + 6 };
+}
+
 export default function Today() {
   const profile = useStore((s) => s.profile);
   const entries = useStore((s) => s.entries);
@@ -32,6 +38,8 @@ export default function Today() {
   const newPlan = overPlan(profile, entries, plan);
   const warn = lowMoney(profile, entries, plan);
   const cur = profile.currency;
+  // "That's fine" is only true while the days left can still absorb it
+  const showNewPlan = plan.status === 'over' && !!newPlan && cycle.left >= 0 && warn?.reason !== 'plan' && profile.overAckDate !== plan.date;
 
   const now = new Date();
   const d = parseISODate(plan.date);
@@ -82,7 +90,7 @@ export default function Today() {
               format={(n) => fmt(n, cur)}
               v="display"
               color={over ? C.coral : C.onDark}
-              style={{ textAlign: 'center' }}
+              style={{ textAlign: 'center', ...bigSize(fmt(Math.abs(plan.left), cur)) }}
               adjustsFontSizeToFit
               numberOfLines={1}
             />
@@ -107,8 +115,8 @@ export default function Today() {
         </Card>
       ) : null}
 
-      {/* Early warning: money could run short */}
-      {warn ? (
+      {/* Early warning: money could run short. One message at a time: the new plan after an overspend comes first. */}
+      {warn && !showNewPlan ? (
         <Card style={{ backgroundColor: C.amberSoft, borderColor: C.amberSoft, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="info" size={18} color={C.amber} />
@@ -121,14 +129,14 @@ export default function Today() {
               warn.perDay > 0
                 ? `About ${fmt(warn.perDay, cur)} a day is left until payday`
                 : 'Nothing is left for day-to-day spending until payday'
-            } (${warn.daysLeft} ${warn.daysLeft === 1 ? 'day' : 'days'}).${warn.reason === 'plan' ? '' : ' Your bills and savings are still set aside.'}`}
+            } (${warn.daysLeft} ${warn.daysLeft === 1 ? 'day' : 'days'}).${warn.reason === 'plan' ? '' : cycle.left < 0 ? ` You're ${fmt(-cycle.left, cur)} past this cycle's spending money, so unless more comes in it has to come from savings or bills.` : ' Your bills and savings are still set aside.'}`}
           </T>
           <LinkText label="Review your plan" onPress={() => router.push('/plan')} />
         </Card>
       ) : null}
 
       {/* Over: the new plan */}
-      {over && newPlan && profile.overAckDate !== plan.date ? (
+      {showNewPlan && newPlan ? (
         <Card style={{ gap: 12 }}>
           <T v="bodySemi" style={{ fontSize: 16 }}>
             {"That's fine, here's the new plan"}
@@ -158,9 +166,11 @@ export default function Today() {
             {cycle.left >= 0 ? <Pill label="Still on track" bg={C.okSoft} fg={C.ok} /> : <Pill label="Over for the cycle" bg={C.coralSoft} fg={C.coralInk} />}
           </View>
           <T v="h2">
-            {fmt(cycle.left, cur)}{' '}
+            {fmt(Math.abs(cycle.left), cur)}{' '}
             <T v="small" color={C.inkMuted} style={{ fontFamily: F.bodyMed }}>
-              {`left${cycle.left > plan.flexibleTotal ? '' : ` of ${fmt(plan.flexibleTotal, cur)}`}`}
+              {cycle.left < 0
+                ? `more than ${plan.flexibleTotal > 0 ? `the ${fmt(plan.flexibleTotal, cur)} it had` : 'it had'}`
+                : `left${cycle.left > plan.flexibleTotal ? '' : ` of ${fmt(plan.flexibleTotal, cur)}`}`}
             </T>
           </T>
           <FillBar value={cycle.fraction} color={C.ink} />
@@ -197,29 +207,29 @@ export default function Today() {
         </View>
       )}
 
-      {/* One-time share how-to */}
-      {!seenShareHowTo ? (
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.mintSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="share" size={20} />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            style={{ flex: 1, gap: 2 }}
-            onPress={() => {
-              actions.markShareHowToSeen();
-              router.push('/share/how-to');
-            }}>
-            <T v="bodySemi">Add payments from any app</T>
-            <T v="caption" color={C.inkMuted}>
-              Share the payment screen to Daysure. Two taps, no typing.
+      {/* Today's spends */}
+      <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <T v="h3" style={{ fontFamily: F.display }}>
+              Today
             </T>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} onPress={() => actions.markShareHowToSeen()}>
-            <Icon name="close" size={18} color={C.inkFaint} />
-          </Pressable>
-        </Card>
-      ) : null}
+            <LinkText label="See all" onPress={() => router.push('/activity')} />
+          </View>
+          {todays.length ? (
+            <ListCard>
+              {todays.slice(0, 6).map((e, i, a) => (
+                <EntryRow key={e.id} entry={e} last={i === a.length - 1} />
+              ))}
+            </ListCard>
+          ) : (
+            <Card style={{ gap: 12 }}>
+              <T v="small" color={C.inkMuted}>
+                Nothing logged today yet. Add each spend and the number above stays right.
+              </T>
+              <Button small kind="secondary" label="Add a spend" onPress={() => router.push('/add-expense')} />
+            </Card>
+          )}
+      </View>
 
       {/* Next bill */}
       {nextBill ? (
@@ -251,29 +261,29 @@ export default function Today() {
         </Pressable>
       ) : null}
 
-      {/* Today's spends */}
-      <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <T v="h3" style={{ fontFamily: F.display }}>
-              Today
-            </T>
-            <LinkText label="See all" onPress={() => router.push('/activity')} />
+      {/* One-time share how-to */}
+      {!seenShareHowTo ? (
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.mintSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="share" size={20} />
           </View>
-          {todays.length ? (
-            <ListCard>
-              {todays.slice(0, 6).map((e, i, a) => (
-                <EntryRow key={e.id} entry={e} last={i === a.length - 1} />
-              ))}
-            </ListCard>
-          ) : (
-            <Card style={{ gap: 12 }}>
-              <T v="small" color={C.inkMuted}>
-                Nothing logged today yet. Add each spend and the number above stays right.
-              </T>
-              <Button small kind="secondary" label="Add a spend" onPress={() => router.push('/add-expense')} />
-            </Card>
-          )}
-      </View>
+          <Pressable
+            accessibilityRole="button"
+            style={{ flex: 1, gap: 2 }}
+            onPress={() => {
+              actions.markShareHowToSeen();
+              router.push('/share/how-to');
+            }}>
+            <T v="bodySemi">Add payments from any app</T>
+            <T v="caption" color={C.inkMuted}>
+              Share the payment screen to Daysure. Two taps, no typing.
+            </T>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} onPress={() => actions.markShareHowToSeen()}>
+            <Icon name="close" size={18} color={C.inkFaint} />
+          </Pressable>
+        </Card>
+      ) : null}
     </Screen>
   );
 }

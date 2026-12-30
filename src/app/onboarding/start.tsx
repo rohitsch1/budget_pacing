@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { Button, T } from '@/components/ui';
-import { dayPlan, prettyDate, todayISO } from '@/domain/budget';
+import { dayPlan, prettyDate, startFrom, todayISO } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import type { Debt } from '@/domain/types';
 import { getDraft, updateDraft, useDraft } from '@/features/onboarding/draft';
@@ -52,7 +52,7 @@ export default function Start() {
   const owe = debts.filter((d) => d.dir === 'owe').reduce((a, d) => a + d.amount, 0);
   const haveCash = draft.bank != null || draft.cash != null;
   const suggestion = Math.max(0, (draft.bank ?? 0) + (draft.cash ?? 0) - due - owe);
-  const placeholder = flow.isEdit ? current.remaining : fresh.remaining;
+  const placeholder = flow.isEdit ? current.remaining - current.spentToday : fresh.remaining;
 
   const addDebt = () => {
     if (!amt || !who.trim()) return;
@@ -72,7 +72,7 @@ export default function Start() {
   const inHand = (draft.bank ?? 0) + (draft.cash ?? 0);
 
   const save = () => {
-    if (touched && left != null) actions.updateProfile({ start: { date: today, flexibleLeft: left, auto: false } });
+    if (touched && left != null) actions.updateProfile({ start: startFrom(left, entries, today) });
     else if (cleared || (touched && left == null)) actions.updateProfile({ start: null });
     flow.go();
   };

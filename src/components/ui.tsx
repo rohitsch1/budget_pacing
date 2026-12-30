@@ -39,13 +39,13 @@ const tStyles: Record<TVariant, TextStyle> = {
     fontFamily: F.display,
     fontSize: 56,
     lineHeight: 60,
-    letterSpacing: -2,
+    letterSpacing: -1,
   },
   number: {
     fontFamily: F.display,
     fontSize: 46,
     lineHeight: 50,
-    letterSpacing: -1.5,
+    letterSpacing: -0.8,
   },
   h1: {
     fontFamily: F.display,

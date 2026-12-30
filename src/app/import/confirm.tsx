@@ -340,7 +340,7 @@ function ConfirmForm({ session }: { session: CaptureSession }) {
       <PlannedToggle
         value={planned}
         onChange={setPlannedChoice}
-        hint={plannedHint(profile, match, planned, category, match?.kind === 'emi' ? loanWords(profile.region).one : 'bill', match ? fmt(match.amount, currency) : '')}
+        hint={plannedHint(profile, match, planned, category, match?.kind === 'emi' ? loanWords(profile.region).one : match?.kind === 'goal' ? 'goal' : 'bill', match ? fmt(match.amount, currency) : '')}
       />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>

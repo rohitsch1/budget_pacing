@@ -70,12 +70,12 @@ export function cleanProfile(v: unknown, def: Profile): Profile {
       const wd = weekday(x.weekday);
       return wd === null ? null : { id: str(x.id) || `dx_${i}`, weekday: wd, amount: num(x.amount), label: str(x.label, 'Extra') };
     }),
-    start: start ? { date: isoDate(start.date) as string, flexibleLeft: num(start.flexibleLeft), auto: bool(start.auto, false) } : null,
+    start: start ? { date: isoDate(start.date) as string, flexibleLeft: num(start.flexibleLeft), auto: bool(start.auto, false), loggedThen: typeof start.loggedThen === 'number' && Number.isFinite(start.loggedThen) ? start.loggedThen : undefined } : null,
     savedSoFar: num(p.savedSoFar),
     debts: list(p.debts, (x, i): Debt => ({ id: str(x.id) || `debt_${i}`, label: str(x.label, 'Someone'), amount: num(x.amount), dir: x.dir === 'owed' ? 'owed' : 'owe' })),
     goals: list(p.goals, (x, i): Goal | null => {
       const t = isoDate(x.targetDate);
-      return t ? { id: str(x.id) || `goal_${i}`, name: str(x.name, 'Goal'), amount: num(x.amount), targetDate: t, saved: num(x.saved), createdAt: str(x.createdAt) } : null;
+      return t ? { id: str(x.id) || `goal_${i}`, name: str(x.name, 'Goal'), amount: num(x.amount), targetDate: t, saved: num(x.saved), createdAt: str(x.createdAt), asOf: isoDate(x.asOf) ?? undefined } : null;
     }),
     customCategories: Array.isArray(p.customCategories) ? p.customCategories.filter((c): c is string => typeof c === 'string' && !!c.trim()) : [],
     overAckDate: isoDate(p.overAckDate),

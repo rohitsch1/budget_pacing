@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { getLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
 
-import { setMonthFirst, toISODate, withJoinStart } from '@/domain/budget';
+import { setMonthFirst, toISODate, withJoinStart, withEntryPatch, withoutEntry } from '@/domain/budget';
 import { currencyForCountry, SYMBOL } from '@/domain/money';
 import { COUNTRIES } from '@/features/onboarding/logic';
 import { cleanEntries, cleanPending, cleanProfile } from '@/domain/sanitize';
@@ -175,10 +175,14 @@ export const actions = {
     return entry;
   },
   updateEntry(id: string, patch: Partial<Entry>) {
-    set((s) => ({ entries: s.entries.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+    set((s) => ({ entries: withEntryPatch(s.entries, id, patch) }));
   },
   deleteEntry(id: string) {
-    set((s) => ({ entries: s.entries.filter((x) => x.id !== id) }));
+    set((s) => ({ entries: withoutEntry(s.entries, id) }));
+  },
+  /** Put deleted entries back (Undo). */
+  putBack(list: Entry[]) {
+    set((s) => ({ entries: [...list.filter((x) => !s.entries.some((e) => e.id === x.id)), ...s.entries] }));
   },
   addPending(p: Omit<PendingImport, 'id' | 'createdAt'>): PendingImport {
     const item: PendingImport = { ...p, id: newId('p'), createdAt: new Date().toISOString() };

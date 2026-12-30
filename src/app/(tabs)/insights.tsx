@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { FillBar, GrowBar } from '@/components/motion';
-import { Button, Card, Chip, Screen, T } from '@/components/ui';
+import { Button, Card, Chip, Icon, Screen, T } from '@/components/ui';
 import { dayMonth, dayPlan, parseISODate, WEEKDAY_SHORT } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
@@ -72,7 +72,7 @@ export default function Insights() {
         <>
           {data.cards[0] ? <InsightCard key={`${cycle.start}-${data.cards[0].id}`} insight={data.cards[0]} dark index={0} /> : null}
           <DailyChart daily={data.daily} cur={cur} />
-          <CategoryChart data={data} cur={cur} />
+          <CategoryChart data={data} cur={cur} from={cycle.start} to={cycle.end} />
           {data.weeks.length > 1 ? <WeekChart weeks={data.weeks} cur={cur} /> : null}
           {data.cards.slice(1).map((c, i) => (
             <InsightCard key={`${cycle.start}-${c.id}`} insight={c} dark={false} index={i + 1} />
@@ -219,7 +219,7 @@ function DailyChart({ daily, cur }: { daily: ReturnType<typeof buildInsights>['d
   );
 }
 
-function CategoryChart({ data, cur }: { data: ReturnType<typeof buildInsights>; cur: Cur }) {
+function CategoryChart({ data, cur, from, to }: { data: ReturnType<typeof buildInsights>; cur: Cur; from: string; to: string }) {
   const { categories, netTotal, unlinkedRefunds, outsideLimit, outsideCount } = data;
   if (!categories.length && !outsideLimit) return null;
   return (
@@ -234,7 +234,13 @@ function CategoryChart({ data, cur }: { data: ReturnType<typeof buildInsights>; 
           </View>
           <View style={{ gap: 14 }}>
             {categories.map((c, i) => (
-              <View key={c.name} accessible accessibilityLabel={`${c.name}: ${fmt(c.amount, cur)}, ${Math.round(c.pct * 100)}%`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Pressable
+                key={c.name}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.name}: ${fmt(c.amount, cur)}, ${Math.round(c.pct * 100)}%. See these spends`}
+                hitSlop={{ top: 6, bottom: 6 }}
+                onPress={() => router.navigate({ pathname: '/activity', params: { cat: c.name, from, to, at: String(Date.now()) } })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
                 <CatBadge category={c.name} size={36} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -248,7 +254,8 @@ function CategoryChart({ data, cur }: { data: ReturnType<typeof buildInsights>; 
                   </View>
                   <FillBar value={c.pct} color={C.harbor} delay={i * 50} />
                 </View>
-              </View>
+                <Icon name="chevron" size={16} color={C.inkMuted} />
+              </Pressable>
             ))}
           </View>
           <T v="caption" color={C.inkMuted}>

@@ -2,7 +2,7 @@ import { type Href, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Button, Icon, T } from '@/components/ui';
-import { dayPlan, withJoinStart, planTotals } from '@/domain/budget';
+import { dayPlan, startFrom, withJoinStart, planTotals } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import { useDraft } from '@/features/onboarding/draft';
 import { loanWords } from '@/domain/words';
@@ -53,7 +53,7 @@ export default function Summary() {
   const stillDue = stillDueThisCycle(profile, plan.date) + owe;
   const reallyLeft = Math.max(0, inHand - stillDue);
   const short = (draft.bank != null || draft.cash != null) && t.flexible > 0 && reallyLeft < Math.floor(plan.remaining);
-  const useReal = () => actions.updateProfile({ start: { date: plan.date, flexibleLeft: reallyLeft, auto: false } });
+  const useReal = () => actions.updateProfile({ start: startFrom(reallyLeft, entries, plan.date) });
   const extrasNames = [...new Set(profile.dayExtras.map((x) => x.label))];
   const usualPhrase = `Your usual days${extrasNames.length ? ` plus ${extrasNames.join(', ')}` : ''}`;
 
