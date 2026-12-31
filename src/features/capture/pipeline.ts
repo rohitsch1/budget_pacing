@@ -10,12 +10,13 @@ import type { CurrencyCode, Entry, EntryKind } from '@/domain/types';
 import { actions, getState, newId } from '@/store';
 
 import { findDuplicate } from './dedupe';
+import { parseList } from './list';
 import { extractTextFromImage } from './ocr';
 import { parseReceipt, type ParsedReceipt } from './parser';
 import { matchPlanned, suggestPlanned } from './planned';
 import { dropSession, getSession, putSession, type CaptureSession } from './session';
 
-export type CaptureRoute = 'quick' | '/import/confirm' | '/share/duplicate' | '/share/received' | '/share/unread';
+export type CaptureRoute = 'quick' | '/import/confirm' | '/share/duplicate' | '/share/received' | '/share/unread' | '/import/list';
 
 export interface PipelineInput {
   imageUri?: string;
@@ -67,6 +68,7 @@ export async function runPipeline(input: PipelineInput, opts: { allowQuick?: boo
     pendingId = actions.addPending({ source: input.source, imageUri, text: text || undefined }).id;
   }
 
+  const list = parseList(lines, { homeCurrency: st.profile.currency, now: new Date() }) ?? undefined;
   const parsed = parseReceipt(lines, { homeCurrency: st.profile.currency, now: new Date() });
   const dup =
     parsed.amount !== null && parsed.direction !== 'failed'
@@ -76,6 +78,7 @@ export async function runPipeline(input: PipelineInput, opts: { allowQuick?: boo
   const session = putSession({
     id: newId('cap'),
     parsed,
+    list,
     source: input.source,
     pendingId,
     imageUri,
@@ -83,6 +86,7 @@ export async function runPipeline(input: PipelineInput, opts: { allowQuick?: boo
     duplicateId: dup?.entry.id ?? null,
     fromShareSheet: !!input.fromShareSheet,
   });
+  if (list) return { session, route: '/import/list' };
   // A payment that looks like a planned bill/EMI goes to the full form, where "Already in my plan" is shown.
   const planned = parsed.amount !== null && parsed.currency === st.profile.currency ? matchPlanned(st.profile, parsed.amount, parsed.payee) : null;
   // Another currency needs the amount in the user's own money first, so it never takes the one-tap route.

@@ -6,9 +6,11 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { Alert } from 'react-native';
 
 import { todayISO } from '@/domain/budget';
 import type { Entry } from '@/domain/types';
+import type { BackupMark } from '@/features/core/helpers';
 import { actions, getState, migrate } from '@/store';
 
 const BACKUP_APP = 'pace';
@@ -58,10 +60,28 @@ export async function exportCsv(): Promise<number> {
   return entries.length;
 }
 
-/** Write a JSON backup of the whole app state and open the share sheet. */
-export async function shareBackup(): Promise<void> {
-  const data = { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), ...getState() };
-  await writeAndShare(`daysure-backup-${todayISO()}.json`, JSON.stringify(data), 'application/json', 'public.json', 'Back up Daysure data');
+/** The backup file's text. Read back before it is used, so a file that can't be restored is never handed over. */
+export function backupText(state = getState(), now = new Date()): string {
+  const { backup: _backup, backupLater: _later, ...rest } = state;
+  const text = JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), ...rest });
+  if (migrate(JSON.parse(text)).entries.length !== state.entries.length) throw new Error('The backup could not be checked. Please try again.');
+  return text;
+}
+
+/** Write a JSON backup of the whole app state and open the share sheet. Returns what the file holds. */
+export async function shareBackup(): Promise<BackupMark> {
+  const mark = { at: new Date().toISOString(), entries: getState().entries.length };
+  await writeAndShare(`daysure-backup-${todayISO()}.json`, backupText(), 'application/json', 'public.json', 'Back up Daysure data');
+  return mark;
+}
+
+/** Back up, then ask: a phone doesn't tell the app whether the file was really saved, so only the user knows. */
+export async function backUpAndAsk(): Promise<void> {
+  const mark = await shareBackup();
+  Alert.alert('Did you save the backup?', 'Keep it somewhere other than this phone, like Google Drive or an email to yourself. Daysure only counts it once you say so.', [
+    { text: 'Not yet', style: 'cancel' },
+    { text: 'Yes, saved', onPress: () => actions.markBackup(mark) },
+  ]);
 }
 
 export interface PickedBackup {
@@ -76,7 +96,11 @@ export interface PickedBackup {
 export async function pickBackup(): Promise<PickedBackup | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
   if (res.canceled || !res.assets?.length) return null;
-  const text = await new File(res.assets[0].uri).text();
+  return readBackup(await new File(res.assets[0].uri).text());
+}
+
+/** Check a backup file's text. */
+export function readBackup(text: string): PickedBackup {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -100,4 +124,6 @@ export function applyBackup(b: PickedBackup) {
   // Strip the file's own metadata so it doesn't end up in app state.
   const { app: _app, version: _version, exportedAt: _exportedAt, ...state } = b.data;
   actions.restore(state);
+  // What was just restored is, by definition, safely in that file.
+  if (b.exportedAt) actions.markBackup({ at: b.exportedAt, entries: b.entries });
 }

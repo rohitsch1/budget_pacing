@@ -51,4 +51,14 @@ for (const [payFrequency, pay] of [['weekly', 950], ['weekly', 1234.56], ['fortn
   check(`${payFrequency} paycheck of ${pay} is all there`, cycleFlexible(q, cycleOf(q, '2026-11-15'), '2026-11-15'), Math.round(pay));
   check(`${payFrequency} paycheck of ${pay} shows back the same`, cents(q.incomes[0].amount / paysPerMonth(q)), pay);
 }
+// switching between "money received" and the usual plan never counts the same pay twice, and switching back restores it
+{
+  const { planOnReceived } = await import('./budget.ts');
+  const q = { ...p, irregularIncome: true, receivedFrom: '2026-11-01' };
+  const got = [...e.filter((x: any) => x.kind === 'expense'), { id: 'pay', kind: 'income', amount: 70000, countsToBudget: true, at: '2026-11-10T09:00' }] as any;
+  const off = planOnReceived(q as any, got, false, '2026-11-15');
+  check('switching off drops the logged pay', dayPlan(off.profile, off.entries, '2026-11-15').remaining, dayPlan({ ...q, receivedFrom: null } as any, got.filter((x: any) => x.id !== 'pay'), '2026-11-15').remaining);
+  const again = planOnReceived(off.profile, off.entries, true, '2026-11-15');
+  check('switching back on counts it once', dayPlan(again.profile, again.entries, '2026-11-15').remaining, dayPlan(q as any, got, '2026-11-15').remaining);
+}
 process.exit(fails ? 1 : 0);

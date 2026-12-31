@@ -1,5 +1,5 @@
 /** Insight cards + chart data for the Insights tab (one pay cycle at a time). */
-import { addDays, dayPlan, daysBetweenInclusive, entryDate, isWorkDay, parseISODate, spendEffect, type DayPlan, type ISODate } from '@/domain/budget';
+import { incomeOnly, addDays, dayPlan, daysBetweenInclusive, entryDate, isWorkDay, parseISODate, spendEffect, type DayPlan, type ISODate } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import type { Entry, Profile } from '@/domain/types';
 
@@ -29,7 +29,7 @@ export function buildInsights(p: Profile, entries: Entry[], plan: DayPlan, today
   const cycle = plan.cycle;
   const isCurrent = today >= cycle.start && today <= cycle.end;
   const from = countFrom(p, plan);
-  const planned = plannedDailyLimits(p, plan);
+  const planned = plannedDailyLimits(p, plan, entries);
   // last fully finished day in this cycle, and the last day shown in charts
   const lastDone = isCurrent ? addDays(today, -1) : cycle.end;
   const lastShown = isCurrent ? today : cycle.end;
@@ -159,7 +159,7 @@ export function buildInsights(p: Profile, entries: Entry[], plan: DayPlan, today
 
   if (daysCounted > 0) {
     const diff = Math.round(spentSoFar - plannedSoFar);
-    const before = dayPlan(p, [], from).perWorkDay;
+    const before = dayPlan(p, incomeOnly(plan, entries, from), from).perWorkDay;
     const now = plan.perWorkDay;
     const soFar = `${fmt(spentSoFar, cur)} spent against ${fmt(plannedSoFar, cur)} planned${isCurrent ? ' so far' : ''}.`;
     if (!isCurrent) {

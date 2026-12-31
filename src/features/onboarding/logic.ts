@@ -1,7 +1,7 @@
 /** Pure helpers + typical amounts used by the onboarding screens. */
-import { activeEmis, addDays, cycleOf, isWorkDay, MONTH_SHORT, nextDue, nextPayday, parseISODate, planTotals, prettyDate, todayISO, toISODate, weekdayOf } from '@/domain/budget';
+import { activeEmis, addDays, cycleOf, isWorkDay, MONTH_SHORT, nextDue, nextPayday, parseISODate, planTotals, prettyDate, todayISO, toISODate, twoPaydays, weekdayOf } from '@/domain/budget';
 import { SYMBOL, fmt } from '@/domain/money';
-import type { CurrencyCode, Emi, Profile, Region, Weekday } from '@/domain/types';
+import type { CurrencyCode, Emi, PayFrequency, Profile, Region, Weekday } from '@/domain/types';
 
 export function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -116,10 +116,17 @@ export function describeWorkDays(days: Weekday[]): string {
 
 export { planTotals };
 
-/** "Monthly", "Every 2 weeks", "Weekly" */
+const FREQ_LABEL: Record<PayFrequency, string> = {
+  monthly: 'Monthly',
+  twicemonthly: 'Twice a month',
+  fourweekly: 'Every 4 weeks',
+  fortnightly: 'Every 2 weeks',
+  weekly: 'Weekly',
+};
+
+/** "Monthly", "Twice a month", "Every 2 weeks"… */
 export function frequencyLabel(p: Profile): string {
-  const f = p.payFrequency ?? 'monthly';
-  return f === 'weekly' ? 'Weekly' : f === 'fortnightly' ? 'Every 2 weeks' : 'Monthly';
+  return FREQ_LABEL[p.payFrequency ?? 'monthly'];
 }
 
 /** "Every 2 weeks · next Fri 27 Nov" / "Monthly · on the 1st · next Tue 1 Dec" */
@@ -127,6 +134,10 @@ export function paydaySummary(p: Profile, date = todayISO()): string {
   const f = p.payFrequency ?? 'monthly';
   const next = prettyDate(nextPayday(p, date));
   if (f === 'monthly') return `Monthly · ${onThe(p.payday).toLowerCase()} · next ${next}`;
+  if (f === 'twicemonthly') {
+    const [a, b] = twoPaydays(p);
+    return `Twice a month · ${ordinal(a)} and ${b >= 31 ? 'last day' : ordinal(b)} · next ${next}`;
+  }
   return `${frequencyLabel(p)} · next ${next}`;
 }
 

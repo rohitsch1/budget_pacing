@@ -107,7 +107,17 @@ export default function Summary() {
         </View>
       ) : null}
 
-      {t.flexible > 0 ? (
+      {plan.received !== null && t.flexible > 0 ? (
+        <View style={{ backgroundColor: C.harbor, borderRadius: 24, padding: 18, gap: 8 }}>
+          <T v="bodySemi" color={C.onDark}>
+            Your number starts when money comes in
+          </T>
+          <T v="small" color={C.onDarkMuted} style={{ lineHeight: 20 }}>
+            {`Add each payment as it arrives. The first ${fmt(plan.setAside, cur)} this cycle covers bills, loans, savings and goals, and everything after that is yours to spend until payday.${reallyLeft > 0 ? ` You also said you have ${fmt(inHand, cur)} now, which leaves ${fmt(reallyLeft, cur)} after what is still due.` : ''}`}
+          </T>
+          {reallyLeft > 0 ? <Button small kind="mint" label={`Start with ${fmt(reallyLeft, cur)}`} onPress={useReal} /> : null}
+        </View>
+      ) : t.flexible > 0 ? (
         <View style={{ backgroundColor: C.harbor, borderRadius: 24, padding: 18, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
             <T v="label" color={C.onDarkMuted} style={{ letterSpacing: 0.6, flexShrink: 1 }}>

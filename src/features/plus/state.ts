@@ -36,6 +36,9 @@ const subscribe = (l: () => void) => {
   };
 };
 
+export const getPlus = () => state;
+export const onPlusChange = subscribe;
+
 export function usePlus(): PlusState & { unlocked: boolean } {
   const s = useSyncExternalStore(subscribe, () => state, () => state);
   return { ...s, unlocked: s.status !== 'free' };

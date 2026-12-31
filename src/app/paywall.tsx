@@ -92,7 +92,7 @@ export default function Paywall() {
             ? 'Your daily number, adding spends, receipt sharing and backups are always free.'
             : plus.status === 'plus'
               ? statusLine(plus)
-              : 'Everything below is already switched on for you. Nothing to buy, no trial, no card.'}
+              : 'Everything below is already switched on for you. Nothing to buy, no trial, no card. Your daily number, adding spends, receipt sharing and backups will stay free, whatever happens to Plus.'}
         </T>
       </View>
 

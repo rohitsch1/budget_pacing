@@ -11,9 +11,10 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { addDays, dayPlan, parseISODate, projectedLimits, todayISO, weekdayOf } from '@/domain/budget';
+import { addDays, dayPlan, parseISODate, prettyDate, projectedLimits, todayISO, toISODate, weekdayOf } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import type { Profile, Weekday } from '@/domain/types';
+import { getPlus } from '@/features/plus/state';
 import { getState } from '@/store';
 
 const CHANNEL_ID = 'reminders';
@@ -147,6 +148,23 @@ async function doSchedule(profile: Profile): Promise<void> {
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return;
     await ensureChannel();
+
+    // Before a subscription charges again, whatever the daily reminders are set to.
+    const plus = getPlus();
+    if (plus.renews && plus.until) {
+      const at = new Date(new Date(plus.until).getTime() - 3 * 86400000);
+      if (at.getTime() > Date.now() + 30_000) {
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${PREFIX}renewal`,
+          content: {
+            title: plus.trial ? 'Your free trial ends in 3 days' : 'Daysure Plus renews in 3 days',
+            body: `You will be charged on ${prettyDate(toISODate(new Date(plus.until)))}. Tap to see or cancel your plan.`,
+            data: { url: '/paywall' },
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL_ID },
+        });
+      }
+    }
 
     const r = profile.reminders;
     const days: Weekday[] = r.quietWeekends ? profile.workDays : [0, 1, 2, 3, 4, 5, 6];

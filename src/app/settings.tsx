@@ -3,19 +3,20 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, TextInput, View } from 'react-native';
 
 import { Card, Header, Icon, Pill, Screen, T } from '@/components/ui';
-import { prettyDate } from '@/domain/budget';
+import { prettyDate, todayISO } from '@/domain/budget';
 import { SYMBOL } from '@/domain/money';
 import { loanWords } from '@/domain/words';
 import type { Profile } from '@/domain/types';
-import { applyBackup, exportCsv, pickBackup, shareBackup } from '@/features/backup';
+import { applyBackup, backUpAndAsk, exportCsv, pickBackup } from '@/features/backup';
 import { ListCard, Row, SectionLabel } from '@/features/core/components';
-import { editRoute } from '@/features/core/helpers';
+import { backupStatus, editRoute } from '@/features/core/helpers';
 import { resetDraft } from '@/features/onboarding/draft';
 import { paydaySummary } from '@/features/onboarding/logic';
 import { TimeChanger, prettyTime } from '@/features/onboarding/time';
 import { cancelReminders, remindersAllowed, requestReminderPermission, scheduleReminders } from '@/features/reminders';
 import { requirePlus, usePlus } from '@/features/plus/state';
 import { actions, getState, useStore } from '@/store';
+import { canPinWidget, pinWidget } from '@/widget/update';
 import { C, F } from '@/theme/tokens';
 
 type ReminderKey = 'morning' | 'evening' | 'quietWeekends';
@@ -24,6 +25,7 @@ type Busy = null | 'csv' | 'backup' | 'restore';
 export default function Settings() {
   const profile = useStore((s) => s.profile);
   const entryCount = useStore((s) => s.entries.length);
+  const backup = backupStatus(useStore((x) => x.backup), entryCount, todayISO());
   const plus = usePlus();
   const [name, setName] = useState(profile.name);
   const [busy, setBusy] = useState<Busy>(null);
@@ -88,7 +90,7 @@ export default function Settings() {
       await exportCsv();
     });
 
-  const onBackup = () => run('backup', shareBackup);
+  const onBackup = () => run('backup', backUpAndAsk);
 
   const onRestore = () =>
     run('restore', async () => {
@@ -115,6 +117,10 @@ export default function Settings() {
         ],
       );
     });
+
+  const onWidget = async () => {
+    if (!(await pinWidget())) Alert.alert('Add it from your home screen', 'Touch and hold an empty spot on your home screen, choose Widgets, then Daysure.');
+  };
 
   const deleteAll = () => {
     Alert.alert('Delete all data?', 'Your plan, every entry and all settings will be erased from this phone. This cannot be undone.', [
@@ -173,7 +179,7 @@ export default function Settings() {
           label={plus.status === 'early' ? 'Free during early access' : plus.unlocked ? 'Daysure Plus' : 'Get Daysure Plus'}
           sub={
             plus.status === 'early'
-              ? 'Every feature is unlocked while Daysure is in early access'
+              ? 'Your daily number stays free, now and later'
               : plus.billingIssue
                 ? 'Your last payment did not go through'
                 : plus.unlocked
@@ -262,10 +268,19 @@ export default function Settings() {
         />
       </ListCard>
 
+      {canPinWidget ? (
+        <>
+          <SectionLabel>HOME SCREEN</SectionLabel>
+          <ListCard>
+            <Row label="Add today's number to your home screen" sub="See what's left without opening the app" onPress={onWidget} last />
+          </ListCard>
+        </>
+      ) : null}
+
       <SectionLabel>YOUR DATA</SectionLabel>
       <ListCard>
         <Row label="Export spending (CSV)" sub={`${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}, opens in a spreadsheet`} right={spinner('csv')} onPress={onExport} />
-        <Row label="Back up data" sub="Save a file with your plan and every entry" right={spinner('backup')} onPress={onBackup} />
+        <Row label="Back up data" sub={`Last backup: ${backup.when}${backup.days !== null && backup.since ? `, ${backup.since} new since` : ""}`} right={spinner('backup')} onPress={onBackup} />
         <Row label="Restore from backup" sub="Replace everything with a Daysure backup file" right={spinner('restore')} onPress={onRestore} last />
       </ListCard>
 

@@ -52,7 +52,7 @@ export default function Done() {
               {fmt(plan.limit, profile.currency)}
             </T>
             <T v="small" color={C.onDarkMuted} numberOfLines={2} style={{ textAlign: 'center' }}>
-              {sub}
+              {plan.received !== null && plan.limit <= 0 ? 'Add money when it arrives' : sub}
             </T>
           </View>
         </Ring>

@@ -2,10 +2,11 @@
  * Makes saved or restored data safe to use: wrong types are fixed or dropped so one bad value can never
  * crash the budget engine. Pure, so it can be tested without the app.
  */
-import type { CurrencyCode, DayExtra, Debt, Emi, Entry, EntryKind, EntrySource, Goal, PendingImport, Profile, Recurring, Weekday } from './types';
+import type { CurrencyCode, DayExtra, Debt, Emi, Entry, EntryKind, EntrySource, Goal, PayFrequency, PendingImport, Profile, Recurring, Weekday } from './types';
 
 type Obj = Record<string, unknown>;
 const CURRENCIES: CurrencyCode[] = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'CAD', 'AUD'];
+const FREQS: PayFrequency[] = ['monthly', 'twicemonthly', 'fourweekly', 'fortnightly', 'weekly'];
 const KINDS: EntryKind[] = ['expense', 'refund', 'payback', 'income'];
 const SOURCES: EntrySource[] = ['manual', 'share', 'screenshot'];
 
@@ -50,12 +51,14 @@ export function cleanProfile(v: unknown, def: Profile): Profile {
     country: str(p.country, def.country),
     currency: CURRENCIES.includes(p.currency as CurrencyCode) ? (p.currency as CurrencyCode) : def.currency,
     payday: day(p.payday),
-    payFrequency: p.payFrequency === 'weekly' || p.payFrequency === 'fortnightly' ? p.payFrequency : 'monthly',
+    payday2: p.payday2 == null ? undefined : day(p.payday2),
+    payFrequency: FREQS.includes(p.payFrequency as PayFrequency) ? (p.payFrequency as PayFrequency) : 'monthly',
     payAnchor: isoDate(p.payAnchor),
     workDays: Array.isArray(p.workDays) ? [...new Set(p.workDays.map(weekday).filter((x): x is Weekday => x !== null))].sort() : def.workDays,
     incomes: list(p.incomes, recurring('inc')),
     irregularIncome: bool(p.irregularIncome, false),
     irregularFactor: typeof p.irregularFactor === 'number' && p.irregularFactor > 0 && p.irregularFactor <= 1 ? p.irregularFactor : undefined,
+    receivedFrom: isoDate(p.receivedFrom),
     bills: list(p.bills, recurring('bill')),
     emis: list(p.emis, (x, i): Emi => ({
       ...recurring('emi')(x, i),
@@ -70,7 +73,7 @@ export function cleanProfile(v: unknown, def: Profile): Profile {
       const wd = weekday(x.weekday);
       return wd === null ? null : { id: str(x.id) || `dx_${i}`, weekday: wd, amount: num(x.amount), label: str(x.label, 'Extra') };
     }),
-    start: start ? { date: isoDate(start.date) as string, flexibleLeft: num(start.flexibleLeft), auto: bool(start.auto, false), loggedThen: typeof start.loggedThen === 'number' && Number.isFinite(start.loggedThen) ? start.loggedThen : undefined } : null,
+    start: start ? { date: isoDate(start.date) as string, flexibleLeft: typeof start.flexibleLeft === 'number' && Number.isFinite(start.flexibleLeft) ? start.flexibleLeft : num(start.flexibleLeft), auto: bool(start.auto, false), loggedThen: typeof start.loggedThen === 'number' && Number.isFinite(start.loggedThen) ? start.loggedThen : undefined } : null,
     savedSoFar: num(p.savedSoFar),
     debts: list(p.debts, (x, i): Debt => ({ id: str(x.id) || `debt_${i}`, label: str(x.label, 'Someone'), amount: num(x.amount), dir: x.dir === 'owed' ? 'owed' : 'owe' })),
     goals: list(p.goals, (x, i): Goal | null => {
@@ -79,6 +82,7 @@ export function cleanProfile(v: unknown, def: Profile): Profile {
     }),
     customCategories: Array.isArray(p.customCategories) ? p.customCategories.filter((c): c is string => typeof c === 'string' && !!c.trim()) : [],
     overAckDate: isoDate(p.overAckDate),
+    awayAckDate: isoDate(p.awayAckDate),
     reminders: {
       morning: bool(r.morning, def.reminders.morning),
       morningAt: time(r.morningAt, def.reminders.morningAt),

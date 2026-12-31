@@ -10,6 +10,7 @@ import {
   daysBetweenInclusive,
   entryDate,
   limitOn,
+  incomeOnly,
   isWorkDay,
   clock,
   dateRange,
@@ -18,6 +19,7 @@ import {
   parseISODate,
   planTotals,
   spendEffect,
+  toISODate,
   type Cycle,
   type DayPlan,
   type ISODate,
@@ -191,9 +193,9 @@ export function overPlan(p: Profile, entries: Entry[], plan: DayPlan) {
 
 // ---------- insights ----------
 /** Daily limits for the cycle as originally planned (no spending), from the counting start. */
-export function plannedDailyLimits(p: Profile, plan: DayPlan): Map<ISODate, number> {
+export function plannedDailyLimits(p: Profile, plan: DayPlan, entries: Entry[] = []): Map<ISODate, number> {
   const from = countFrom(p, plan);
-  const base = dayPlan(p, [], from);
+  const base = dayPlan(p, incomeOnly(plan, entries, from), from);
   const out = new Map<ISODate, number>();
   for (let d = from; d <= plan.cycle.end; d = addDays(d, 1)) {
     out.set(d, limitOn(p, base, d));
@@ -218,7 +220,7 @@ export function planTotalsEmpty(p: Profile): boolean {
 
 // ---------- early warning ----------
 export interface LowMoney {
-  reason: 'plan' | 'cycle' | 'pace';
+  reason: 'plan' | 'cycle' | 'pace' | 'waiting';
   title: string;
   /** average left per day until payday (0 when nothing is left) */
   perDay: number;
@@ -236,6 +238,10 @@ export function lowMoney(p: Profile, entries: Entry[], plan: DayPlan): LowMoney 
   const left = cents(plan.flexibleTotal - plan.spentBefore - plan.spentToday);
   const perDay = plan.daysLeft > 0 ? Math.max(0, Math.round(left / plan.daysLeft)) : 0;
   const base = { perDay, daysLeft: plan.daysLeft };
+  if (plan.received !== null) {
+    if (left < 0) return { ...base, reason: 'waiting', title: plan.received > 0 ? 'Not enough has come in yet' : 'Waiting for money to come in' };
+    return null; // later payments lift the number, so an early low share is normal
+  }
   if (planTotals(p, plan.date).flexible < 0) {
     return { ...base, reason: 'plan', title: 'Your bills, loans, savings and goals add up to more than your income' };
   }
@@ -273,4 +279,30 @@ export function cyclesWithEntries(p: Profile, entries: Entry[], today: ISODate):
 /** "1–30 Nov", "28 Oct – 3 Nov" */
 export function cycleLabel(c: Cycle): string {
   return dateRange(c.start, c.end);
+}
+
+// ---------- gaps and backups ----------
+/** Days since the last entry, when that is long enough (3+) to need catching up. 0 = no gap. */
+/** `ack`: a day the user said there was nothing to add, which counts like an entry. */
+export function daysAway(entries: Entry[], today: ISODate, ack?: string | null): number {
+  if (!entries.length) return 0;
+  let last = ack && ack <= today ? ack : '';
+  for (const e of entries) if (entryDate(e) > last && entryDate(e) <= today) last = entryDate(e);
+  const gap = last ? daysBetweenInclusive(last, today) - 1 : 0;
+  return gap >= 3 ? gap : 0;
+}
+
+export interface BackupMark {
+  /** ISO date-time the file was made */
+  at: string;
+  /** entries it holds */
+  entries: number;
+}
+
+/** "Today", "3 days ago", "Never": how fresh the last saved backup is, and whether to ask for a new one. */
+export function backupStatus(b: BackupMark | null, entryCount: number, today: ISODate) {
+  const days = b ? Math.max(0, daysBetweenInclusive(toISODate(new Date(b.at)), today) - 1) : null;
+  const fresh = b ? Math.max(0, entryCount - b.entries) : entryCount;
+  const when = days === null ? 'never' : days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  return { when, days, since: fresh, due: fresh >= 10 && (days === null || days >= 14) };
 }

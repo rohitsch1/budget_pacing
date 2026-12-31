@@ -1,5 +1,5 @@
 /**
- * 20 different people use the app for about ten weeks each: adding, editing, deleting, refunds, paybacks, bills,
+ * 29 different people use the app for about ten weeks each: adding, editing, deleting, refunds, paybacks, bills,
  * back-dated spends, overspending. After every change the app's numbers are compared with a second calculator
  * written separately below (whole cents, UTC day numbers), and with rules that must always hold.
  * Run: node --experimental-strip-types src/domain/users.run.mts [-v]
@@ -17,43 +17,8 @@ const h: any = await import('../features/core/helpers.ts');
 const ins: any = await import('../features/core/insights.ts');
 const verbose = process.argv.includes('-v');
 
-// ---------------------------------------------------------------- the 20 people
-type P = any;
-const WK = [1, 2, 3, 4, 5];
-const person = (name: string, from: string, x: P): P => ({
-  from,
-  p: {
-    name, region: 'US', country: 'United States', currency: 'USD', payday: 1, payFrequency: 'monthly', payAnchor: null, workDays: WK,
-    incomes: [], irregularIncome: false, bills: [], emis: [], routineMonthly: 0, routineItems: [], savingsMonthly: 0, weekendWeight: 1.6,
-    dayExtras: [], start: null, goals: [], debts: [], customCategories: [],
-    reminders: { morning: false, morningAt: '08:30', evening: false, eveningAt: '21:00', quietWeekends: false }, ...x,
-  },
-});
-const amt = (name: string, amount: number, dueDay = 1, more = {}) => ({ id: name, name, amount, dueDay, ...more });
-const goal = (name: string, amount: number, targetDate: string, createdAt: string, saved = 0) => ({ id: name, name, amount, saved, targetDate, createdAt });
-const IN = { region: 'IN', country: 'India', currency: 'INR' };
-export const PEOPLE: P[] = [
-  person('Maya, US, paid on the 1st', '2026-11-01', { incomes: [amt('Pay', 4200)], bills: [amt('Rent', 1450, 3), amt('Phone', 60, 22)], emis: [amt('Car', 310.5, 20)], savingsMonthly: 300, routineMonthly: 400 }),
-  person('Arjun, India, Wednesday badminton', '2026-11-01', { ...IN, incomes: [amt('Salary', 80000)], bills: [amt('Rent', 13000, 5)], emis: [amt('Bike', 20000, 10)], routineMonthly: 12000, savingsMonthly: 10000, dayExtras: [{ id: 'w', weekday: 3, amount: 200, label: 'Badminton' }] }),
-  person('Tom, UK, paid on the 31st', '2027-01-20', { region: 'OTHER', country: 'United Kingdom', currency: 'GBP', payday: 31, incomes: [amt('Pay', 2650.4, 31)], bills: [amt('Rent', 900, 30), amt('Council tax', 141.33, 1)], savingsMonthly: 150 }),
-  person('Jess, US, paid weekly', '2026-11-04', { payFrequency: 'weekly', payAnchor: '2026-11-06', incomes: [amt('Wages', 2600)], bills: [amt('Rent', 1100, 1)], routineMonthly: 260 }),
-  person('Luis, US, paid every 2 weeks', '2026-10-28', { payFrequency: 'fortnightly', payAnchor: '2026-12-04', incomes: [amt('Wages', 3400)], bills: [amt('Rent', 1250, 1), amt('Internet', 55.99, 14)], savingsMonthly: 100 }),
-  person('Priya, freelancer, varied income', '2026-11-05', { payday: 5, incomes: [amt('Clients', 5100, 5)], irregularIncome: true, bills: [amt('Rent', 1500, 1)], savingsMonthly: 250 }),
-  person('Sam, bills bigger than income', '2026-11-10', { payday: 10, incomes: [amt('Pay', 1800, 10)], bills: [amt('Rent', 1500, 12), amt('Power', 420, 20)] }),
-  person('Nina, no bills at all', '2026-12-15', { payday: 15, incomes: [amt('Stipend', 900, 15)] }),
-  person('Omar, UAE, loan ends mid-cycle', '2026-10-25', { region: 'OTHER', country: 'United Arab Emirates', currency: 'AED', payday: 25, workDays: WK, incomes: [amt('Salary', 14000, 25)], bills: [amt('Rent', 5000, 1)], emis: [amt('Loan', 1200, 5, { endDate: '2026-11-05' })] }),
-  person('Ella, saving for a trip', '2026-11-15', { incomes: [amt('Pay', 3900)], bills: [amt('Rent', 1300, 1)], payday: 15, goals: [goal('Trip', 1200, '2027-04-20', '2026-11-15T09:00:00')] }),
-  person('Kenji, two goals, paid weekly', '2026-11-02', { payFrequency: 'weekly', payAnchor: '2026-11-02', incomes: [amt('Wages', 3000)], bills: [amt('Rent', 1000, 1)], goals: [goal('Laptop', 900, '2027-01-04', '2026-11-02T09:00:00', 100), goal('Gifts', 200, '2026-12-14', '2026-11-02T09:00:00')] }),
-  person('Rosa, works weekends', '2026-11-01', { workDays: [0, 5, 6], incomes: [amt('Pay', 2300)], bills: [amt('Rent', 800, 1)], weekendWeight: 0.7 }),
-  person('Ben, no fixed work days', '2026-11-01', { workDays: [], incomes: [amt('Pension', 1950)], bills: [amt('Rent', 700, 1)] }),
-  person('Dana, joined part-way', '2026-11-18', { incomes: [amt('Pay', 3600)], bills: [amt('Rent', 1200, 1)], join: true }),
-  person('Chris, typed what is really left', '2026-11-12', { incomes: [amt('Pay', 3600)], bills: [amt('Rent', 1200, 1)], typed: 310 }),
-  person('Ivy, big Friday plans, little money', '2026-11-01', { incomes: [amt('Pay', 1500)], bills: [amt('Rent', 1250, 1)], dayExtras: [{ id: 'f', weekday: 5, amount: 80, label: 'Dinner out' }] }),
-  person('Leo, paid on the 29th over February', '2027-01-29', { payday: 29, incomes: [amt('Pay', 2800, 29)], bills: [amt('Rent', 990, 30)], goals: [goal('Bike', 500, '2027-03-29', '2027-01-29T09:00:00')] }),
-  person('Zoe, high earner, everything on', '2026-12-20', { payday: 20, incomes: [amt('Salary', 14500, 20), amt('Rental', 1200.55, 2)], bills: [amt('Mortgage', 4100, 1), amt('Childcare', 1800, 5)], emis: [amt('Car', 640.25, 9, { endDate: '2027-01-09' })], routineMonthly: 1100, savingsMonthly: 2500, dayExtras: [{ id: 's', weekday: 6, amount: 120, label: 'Kids club' }, { id: 't', weekday: 2, amount: 35, label: 'Class' }], goals: [goal('Kitchen', 9000, '2027-08-20', '2026-12-20T09:00:00', 2000)] }),
-  person('Raj, India, tiny budget', '2026-11-07', { ...IN, payday: 7, incomes: [amt('Salary', 18000, 7)], bills: [amt('Rent', 6000, 8)], routineMonthly: 5500, savingsMonthly: 1000 }),
-  person('Amy, clocks change in her cycle', '2027-03-01', { incomes: [amt('Pay', 3100)], bills: [amt('Rent', 1150, 1)], savingsMonthly: 200 }),
-];
+// ---------------------------------------------------------------- the people
+import { PEOPLE, amt, type P } from './people.mts';
 
 // ---------------------------------------------------------------- the second calculator (shares no code with the app)
 const DAY = 86400000;
@@ -65,9 +30,17 @@ function payIn(y: number, m: number, day: number) {
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return Date.UTC(y, m, Math.min(day, last)) / DAY;
 }
+const LEN: Record<string, number> = { weekly: 7, fortnightly: 14, fourweekly: 28 };
 function myCycle(p: P, n: number): [number, number, number] { // start, end, serial number
+  if (p.payFrequency === 'twicemonthly') {
+    const t = new Date(n * DAY);
+    const all: [number, number][] = [];
+    for (let k = -1; k <= 1; k++) [p.payday, p.payday2].sort((x: number, y: number) => x - y).forEach((d: number, i: number) => all.push([payIn(t.getUTCFullYear(), t.getUTCMonth() + k, d), (t.getUTCFullYear() * 12 + t.getUTCMonth() + k) * 2 + i]));
+    const i = all.filter(([s]) => s <= n).length - 1;
+    return [all[i][0], all[i + 1][0] - 1, all[i][1]];
+  }
   if (p.payFrequency !== 'monthly') {
-    const len = p.payFrequency === 'weekly' ? 7 : 14;
+    const len = LEN[p.payFrequency];
     let s = num(p.payAnchor);
     while (s > n) s -= len;
     while (s + len <= n) s += len;
@@ -92,7 +65,12 @@ function myGoal(p: P, g: P, n: number) {
     const part = Math.ceil(need / months);
     return Math.min(part, Math.max(0, need - part * k));
   }
-  const len = p.payFrequency === 'weekly' ? 7 : 14;
+  if (p.payFrequency === 'twicemonthly') {
+    const pays = myCycle(p, num(g.targetDate))[2] - k0 + 1;
+    const month = Math.ceil((need / Math.max(1, pays)) * 2 - 1e-9);
+    return Math.ceil(Math.min(month / 2, Math.max(0, need - (month / 2) * k)) * 2 - 1e-9);
+  }
+  const len = LEN[p.payFrequency];
   const times = Math.max(1, Math.floor((num(g.targetDate) - s0) / len) + 1);
   const month = Math.ceil(((need / times) * 365) / (12 * len) - 1e-9);
   const part = (month * 12 * len) / 365;
@@ -106,7 +84,17 @@ function myFlexible(p: P, n: number) {
   for (const x of p.emis) if (!x.endDate || num(x.endDate) >= s) f -= c(x.amount); // a payment falls in this cycle
   f -= c(p.routineMonthly) + c(p.savingsMonthly);
   for (const g of p.goals) f -= c(myGoal(p, g, n));
-  return p.payFrequency === 'monthly' ? f : Math.round((f / 100) * 12 * (e - s + 1) / 365) * 100;
+  return share(p, f, e - s + 1);
+}
+const share = (p: P, f: number, days: number) => (p.payFrequency === 'monthly' ? f : p.payFrequency === 'twicemonthly' ? Math.round(f / 200) * 100 : Math.round(((f / 100) * 12 * days) / 365) * 100);
+/** Money-received plans: everything that has to be covered before a daily number starts. */
+function myCosts(p: P, n: number) {
+  const [s, e] = myCycle(p, n);
+  let f = c(p.routineMonthly) + c(p.savingsMonthly);
+  for (const x of p.bills) f += c(x.amount);
+  for (const x of p.emis) if (!x.endDate || num(x.endDate) >= s) f += c(x.amount);
+  for (const g of p.goals) f += c(myGoal(p, g, n));
+  return share(p, f, e - s + 1);
 }
 const sign = (e: P) => (!e.countsToBudget ? 0 : e.kind === 'expense' ? c(e.amount) : -c(e.amount));
 function mine(p: P, entries: P[], date: string) {
@@ -119,9 +107,17 @@ function mine(p: P, entries: P[], date: string) {
     from = num(st.date);
     base = st.auto ? Math.round((base / 100) * (e - from + 1) / (e - s + 1)) * 100 : c(st.flexibleLeft) + c(st.loggedThen ?? 0);
   }
+  const joined = st && num(st.date) >= s && num(st.date) <= n;
+  const onlyReceived = !!p.receivedFrom && e >= num(p.receivedFrom) && !(joined && !st.auto);
+  if (onlyReceived) {
+    let need = myCosts(p, n);
+    if (joined) need = Math.round((need / 100) * (e - from + 1) / (e - s + 1)) * 100;
+    base = entries.filter((x) => x.kind === 'income' && num(x.at) >= s && num(x.at) <= n).reduce((a, x) => a + c(x.amount), 0) - need;
+  }
   let before = 0;
   let today = 0;
   for (const x of entries) {
+    if (onlyReceived && x.kind === 'income') continue;
     const d = num(x.at);
     if (d < from || d > n) continue;
     // Taking back something bought today undoes it today; any other money back is shared over the days left.
@@ -188,7 +184,7 @@ const cats = ['Food', 'Transport', 'Groceries', 'Shopping', 'Fun'];
 const rows: string[] = [];
 
 for (const { p: raw, from } of PEOPLE) {
-  const { join, typed, ...rest } = raw;
+  const { join, typed, gets = [], ...rest } = raw;
   let p: P = rest;
   const who = p.name;
   let entries: P[] = [];
@@ -219,6 +215,19 @@ for (const { p: raw, from } of PEOPLE) {
     let a = compare(p, entries, day, 'opening the app');
     if (a.cycle.start !== cycleStart) { cycleStart = a.cycle.start; cycleBase = a.flexibleTotal; }
     ok(near(a.flexibleTotal, cycleBase as number), "the cycle's money doesn't change just because a day passed", who, day, () => `was ${cycleBase}, now ${a.flexibleTotal}`);
+
+    // money arrives
+    for (const [at, x] of gets) if (at === i) {
+      const was = a;
+      const e = add(day, 'income', x);
+      a = compare(p, entries, day, `receiving ${x}`);
+      ok(near(a.remaining - was.remaining, x), 'money received adds exactly that to the cycle', who, day, () => `got ${x}, moved ${a.remaining - was.remaining}`);
+      drop(e);
+      ok(near(compare(p, entries, day, 'deleting it').left, was.left), 'deleting puts every number back', who, day, () => 'income');
+      add(day, 'income', x);
+      a = compare(p, entries, day, 'adding it again');
+      cycleBase = a.flexibleTotal;
+    }
 
     // changing the plan part-way: a raise, then a new bill
     if (i === 38) {
@@ -278,7 +287,7 @@ for (const { p: raw, from } of PEOPLE) {
 
   // someone who spends exactly what the app says every day ends the cycle at about zero, never below
   {
-    let e: P[] = typed != null ? entries.filter((x) => x.id === 'e1') : [];
+    let e: P[] = entries.filter((x) => (typed != null && x.id === 'e1') || (gets.length && x.kind === 'income'));
     const end = first.cycle.end;
     for (let d = from; d <= end; d = b.addDays(d, 1)) {
       const a = b.dayPlan(p, e, d);
@@ -286,13 +295,13 @@ for (const { p: raw, from } of PEOPLE) {
     }
     const a = b.dayPlan(p, e, end);
     const over = a.flexibleTotal - a.spentBefore - a.spentToday;
-    if (first.flexibleTotal >= 0) ok(over > -0.005 && over < 1.01, 'following the app exactly uses the money up, no more', who, end, () => `ends at ${over}`);
+    if (first.flexibleTotal >= 0 || (gets.length && a.flexibleTotal >= 0)) ok(over > -0.005 && over < 1.01, 'following the app exactly uses the money up, no more', who, end, () => `ends at ${over}`);
   }
   // every goal is set aside once, in full, in time
   for (const g of p.goals) {
     let put = 0;
     let c0 = b.cycleOf(p, g.createdAt.slice(0, 10));
-    const scale = p.payFrequency === 'monthly' ? 1 : (12 * c0.days) / 365;
+    const scale = p.payFrequency === 'monthly' ? 1 : p.payFrequency === 'twicemonthly' ? 0.5 : (12 * c0.days) / 365;
     while (c0.start <= g.targetDate) {
       const others = { ...p, goals: p.goals.filter((x: P) => x !== g) };
       put += (b.planTotals(p, c0.start < g.createdAt.slice(0, 10) ? g.createdAt.slice(0, 10) : c0.start).goals - b.planTotals(others, c0.start < g.createdAt.slice(0, 10) ? g.createdAt.slice(0, 10) : c0.start).goals) * scale;
@@ -321,7 +330,7 @@ const out = process.argv.find((x) => x.startsWith('--export='))?.slice(9);
 if (out) {
   const on = process.argv.find((x) => x.startsWith('--on='))?.slice(5) ?? '2026-12-30';
   const people = PEOPLE.map(({ p: raw }) => {
-    const { join: _j, typed: _t, ...p } = raw;
+    const { join: _j, typed: _t, gets: _g, ...p } = raw;
     if (p.goals.length) p.goals = p.goals.map((g: P) => ({ ...g, targetDate: b.addDays(on, 120), createdAt: `${b.addDays(on, -50)}T09:00:00` }));
     if (_t != null) p.start = { date: b.addDays(on, -2), flexibleLeft: _t, auto: false };
     if (_j) p.start = { date: b.addDays(on, -9), flexibleLeft: 1, auto: true };

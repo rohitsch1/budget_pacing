@@ -12,7 +12,7 @@
  *   ₹11,950 left over 16 days (5 weekend, 11 weekday), ₹400 reserved for 2 Wednesdays.
  *   ₹11,550 / (5×1.6 + 11) = ₹607.9 → weekday ₹608, weekend ₹973, Wednesday ₹808.
  */
-import type { Emi, Entry, Goal, Profile, Weekday } from './types';
+import type { Emi, Entry, Goal, PayFrequency, Profile, Weekday } from './types';
 
 // ---------- date helpers (local, yyyy-mm-dd) ----------
 export type ISODate = string;
@@ -77,11 +77,36 @@ export function cycleFor(date: ISODate, payday: number): Cycle {
   return { start: s, end: e, days: daysBetweenInclusive(s, e) };
 }
 
-/** Cycle for a profile: monthly from `payday`, or weekly / fortnightly from `payAnchor`. */
+const EVERY_DAYS: Partial<Record<PayFrequency, number>> = { weekly: 7, fortnightly: 14, fourweekly: 28 };
+
+/** Are two paydays in a month far enough apart to budget between them? */
+export function paydaysOk(a: number, b: number): boolean {
+  const gap = Math.abs(a - b);
+  return Math.min(gap, 30 - gap) >= 5;
+}
+
+/** Both paydays of someone paid twice a month, earliest first. A missing or too-close second one falls back to half a month away. */
+export function twoPaydays(p: Pick<Profile, 'payday' | 'payday2'>): [number, number] {
+  const a = p.payday || 1;
+  const b = p.payday2 && paydaysOk(a, p.payday2) ? p.payday2 : a === 1 ? 15 : a > 15 ? a - 15 : a === 15 ? 31 : a + 15;
+  return a < b ? [a, b] : [b, a];
+}
+
+/** Twice-a-month cycle: from one payday to the day before the other. */
+function halfMonthCycle(date: ISODate, days: [number, number]): Cycle {
+  const d = parseISODate(date);
+  const starts = [-1, 0, 1].flatMap((k) => days.map((x) => toISODate(clampDay(d.getFullYear(), d.getMonth() + k, x))));
+  const i = starts.findIndex((s) => s > date);
+  const end = addDays(starts[i], -1);
+  return { start: starts[i - 1], end, days: daysBetweenInclusive(starts[i - 1], end) };
+}
+
+/** Cycle for a profile: from one payday to the day before the next. */
 export function cycleOf(p: Profile, date: ISODate = todayISO()): Cycle {
   const freq = p.payFrequency ?? 'monthly';
-  if (freq === 'monthly' || !p.payAnchor) return cycleFor(date, p.payday || 1);
-  const len = freq === 'weekly' ? 7 : 14;
+  if (freq === 'twicemonthly') return halfMonthCycle(date, twoPaydays(p));
+  const len = EVERY_DAYS[freq];
+  if (!len || !p.payAnchor) return cycleFor(date, p.payday || 1);
   const diff = daysBetweenInclusive(p.payAnchor, date) - 1; // days from anchor to date (may be negative)
   const k = Math.floor(diff / len);
   const start = addDays(p.payAnchor, k * len);
@@ -118,10 +143,14 @@ export function monthsUntil(from: ISODate, to: ISODate): number {
 function cyclesSince(p: Profile, from: ISODate, date: ISODate): number {
   const a = cycleOf(p, from);
   const b = cycleOf(p, date);
-  if ((p.payFrequency ?? 'monthly') !== 'monthly' && p.payAnchor) return Math.round((daysBetweenInclusive(a.start, b.start) - 1) / b.days);
+  const freq = p.payFrequency ?? 'monthly';
+  if (EVERY_DAYS[freq] && p.payAnchor) return Math.round((daysBetweenInclusive(a.start, b.start) - 1) / b.days);
   const x = parseISODate(a.start);
   const y = parseISODate(b.start);
-  return (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth();
+  const months = (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth();
+  if (freq !== 'twicemonthly') return months;
+  const second = (d: Date) => (toISODate(d) === toISODate(clampDay(d.getFullYear(), d.getMonth(), twoPaydays(p)[1])) ? 1 : 0);
+  return months * 2 + second(y) - second(x);
 }
 
 /**
@@ -134,9 +163,9 @@ export function goalStatus(p: Profile, g: Goal, date: ISODate = todayISO()): { m
   const need = Math.max(0, amount - already);
   const made = (g.asOf || g.createdAt || date).slice(0, 10);
   const from = made > date ? date : made;
-  const cycle = cycleOf(p, from);
-  const perMonth = (p.payFrequency ?? 'monthly') !== 'monthly' && p.payAnchor ? 365 / (12 * cycle.days) : 1; // one cycle's share → a month's
-  const times = perMonth === 1 ? monthsUntil(from, g.targetDate) : Math.max(1, Math.floor((daysBetweenInclusive(cycle.start, g.targetDate) - 1) / cycle.days) + 1);
+  const freq = p.payFrequency ?? 'monthly';
+  const perMonth = freq === 'twicemonthly' || (EVERY_DAYS[freq] && p.payAnchor) ? paysPerMonth(p) : 1; // one cycle's share → a month's
+  const times = perMonth === 1 ? monthsUntil(from, g.targetDate) : Math.max(1, cyclesSince(p, from, g.targetDate) + 1);
   const full = Math.ceil((need / times) * perMonth - 1e-9);
   const share = full / perMonth;
   const before = Math.min(need, share * Math.max(0, cyclesSince(p, from, date)));
@@ -159,7 +188,8 @@ export function emiMonthsLeft(e: Emi, date: ISODate = todayISO()): number | null
 /** Monthly totals. Irregular income plans on a lower, typical month (irregularFactor, default 85%). */
 export function planTotals(p: Profile, date: ISODate = todayISO()) {
   const incomeEntered = sum(p.incomes);
-  const factor = p.irregularIncome ? (p.irregularFactor ?? 0.85) : 1;
+  // planning on money received needs no guess, so no buffer either
+  const factor = p.irregularIncome && !(p.receivedFrom && date >= p.receivedFrom) ? (p.irregularFactor ?? 0.85) : 1;
   const income = factor === 1 ? incomeEntered : Math.round(incomeEntered * factor);
   const bills = sum(p.bills);
   const emis = sum(activeEmis(p, date));
@@ -171,19 +201,59 @@ export function planTotals(p: Profile, date: ISODate = todayISO()) {
 }
 
 /**
- * How many paychecks an average month holds: 1 for monthly pay, about 2.17 for two-weekly, 4.35 for weekly.
+ * How many paychecks an average month holds: 1 for monthly pay, exactly 2 for twice a month, about 1.09 for
+ * four-weekly, 2.17 for two-weekly and 4.35 for weekly.
  * People know their paycheck, not this, so two-weekly pay is never just "times two".
  */
 export function paysPerMonth(p: Pick<Profile, 'payFrequency'>): number {
   const freq = p.payFrequency ?? 'monthly';
-  return freq === 'monthly' ? 1 : 365 / (12 * (freq === 'weekly' ? 7 : 14));
+  const every = EVERY_DAYS[freq];
+  return every ? 365 / (12 * every) : freq === 'twicemonthly' ? 2 : 1;
 }
 
-/** Flexible money for one cycle: the monthly figure, scaled for weekly / fortnightly pay. */
+/** Flexible money for one cycle: the monthly figure, scaled to how often pay arrives. */
 export function cycleFlexible(p: Profile, cycle: Cycle, date: ISODate = todayISO()): number {
-  const f = planTotals(p, date).flexible;
-  if ((p.payFrequency ?? 'monthly') === 'monthly') return f;
-  return Math.round((f * 12 * cycle.days) / 365);
+  return perCycle(p, cycle, planTotals(p, date).flexible);
+}
+
+/** A monthly amount's share of one cycle. */
+function perCycle(p: Profile, cycle: Cycle, monthly: number): number {
+  const freq = p.payFrequency ?? 'monthly';
+  if (freq === 'monthly') return monthly;
+  if (freq === 'twicemonthly') return Math.round(monthly / 2); // both halves get the same, however long they are
+  return Math.round((monthly * 12 * cycle.days) / 365);
+}
+
+/** Is this cycle planned only on money that has arrived? */
+export function onReceived(p: Profile, cycle: Cycle): boolean {
+  return !!p.receivedFrom && cycle.end >= p.receivedFrom;
+}
+
+/**
+ * Switch between planning on money received and planning on the usual monthly figure. Pay that was logged is the
+ * same money as the monthly figure, so it must count in one of the two only.
+ */
+export function planOnReceived(p: Profile, entries: Entry[], on: boolean, today: ISODate): { profile: Profile; entries: Entry[] } {
+  if (on === !!p.receivedFrom) return { profile: p, entries };
+  const from = p.receivedFrom ?? cycleOf(p, today).start;
+  return {
+    profile: { ...p, receivedFrom: on ? from : null },
+    entries: entries.map((e) => (e.kind === 'income' && entryDate(e) >= from && e.countsToBudget !== on ? { ...e, countsToBudget: on } : e)),
+  };
+}
+
+/** Income logged in the cycle up to and including `date`. */
+export function receivedIn(entries: Entry[], cycle: Cycle, date: ISODate): number {
+  return cents(entries.reduce((a, e) => (e.kind === 'income' && e.countsToBudget && entryDate(e) >= cycle.start && entryDate(e) <= date ? a + e.amount : a), 0));
+}
+
+/**
+ * The entries a "before any spending" plan still needs: none, or the income when planning on money received.
+ * That income is dated `from`, so such a plan shares out everything received up to plan.date.
+ */
+export function incomeOnly(plan: DayPlan, entries: Entry[], from: ISODate): Entry[] {
+  if (plan.received === null) return [];
+  return entries.filter((e) => e.kind === 'income' && entryDate(e) >= plan.cycle.start && entryDate(e) <= plan.date).map((e) => (entryDate(e) > from ? { ...e, at: `${from}T00:00:00` } : e));
 }
 
 // ---------- entries ----------
@@ -207,6 +277,10 @@ export interface DayPlan {
   date: ISODate;
   cycle: Cycle;
   flexibleTotal: number; // plan flexible for the cycle (or start override)
+  /** planning on money received: what has arrived this cycle (null = planning on the monthly figure) */
+  received: number | null;
+  /** planning on money received: bills, loans, routine, savings and goals to cover first */
+  setAside: number;
   spentBefore: number; // net spent in cycle before today
   remaining: number; // flexible left at start of today
   daysLeft: number; // incl. today
@@ -242,15 +316,27 @@ export function extrasFor(p: Profile, d: ISODate): { amount: number; label: stri
 
 export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()): DayPlan {
   const cycle = cycleOf(p, date);
-  const full = cycleFlexible(p, cycle, date);
+  const t = planTotals(p, date);
+  const byReceived = onReceived(p, cycle);
+  const received = byReceived ? receivedIn(entries, cycle, date) : null;
+  let setAside = byReceived ? perCycle(p, cycle, cents(t.income - t.flexible)) : 0;
+  const full = received === null ? perCycle(p, cycle, t.flexible) : cents(received - setAside);
 
   let base = full;
   let countFrom = cycle.start;
+  let typedStart = false;
   if (p.start && p.start.date >= cycle.start && p.start.date <= cycle.end && p.start.date <= date) {
     // auto (joined mid-cycle): the remaining days' share of the *current* plan, so later plan edits still apply.
-    base = p.start.auto
-      ? Math.round((full * daysBetweenInclusive(p.start.date, cycle.end)) / cycle.days)
-      : p.start.flexibleLeft + (p.start.loggedThen ?? 0);
+    const share = daysBetweenInclusive(p.start.date, cycle.end) / cycle.days;
+    if (p.start.auto && received !== null) {
+      setAside = Math.round(setAside * share); // the days before joining were paid for already
+      base = cents(received - setAside);
+    } else if (p.start.auto) {
+      base = Math.round(full * share);
+    } else {
+      base = p.start.flexibleLeft + (p.start.loggedThen ?? 0);
+      typedStart = true;
+    }
     countFrom = p.start.date;
   }
 
@@ -260,6 +346,7 @@ export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()
   for (const e of entries) {
     const d = entryDate(e);
     if (d < countFrom || d > cycle.end) continue;
+    if (received !== null && !typedStart && e.kind === 'income') continue; // already in `base`
     const eff = spendEffect(e);
     // Money coming back today (payback/refund/income) is spread over all remaining days, not just today,
     // unless it undoes something bought today.
@@ -300,7 +387,7 @@ export function dayPlan(p: Profile, entries: Entry[], date: ISODate = todayISO()
   const status: DayPlan['status'] = left < 0 ? 'over' : left < limit * 0.2 ? 'tight' : 'ok';
 
   return {
-    date, cycle, flexibleTotal: base, spentBefore, remaining,
+    date, cycle, flexibleTotal: base, received: typedStart ? null : received, setAside, spentBefore, remaining,
     daysLeft: daysBetweenInclusive(date, cycle.end), weekendDaysLeft, workDaysLeft,
     extrasReserved, extraShare, extraToday, extraTodayLabel: xt.label,
     weightToday, sumWeights, perWorkDay: Math.round(perUnit), perWeekendDay: Math.round(perUnit * ww),

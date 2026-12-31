@@ -52,7 +52,8 @@ export default function ImportScan() {
       }
       if (!imageUri && r.session.imageUri) setUri(r.session.imageUri);
       const p = r.session.parsed;
-      setSteps([p.amount !== null ? 'done' : 'miss', p.direction === 'unknown' ? 'miss' : 'done', 'run']);
+      if (r.session.list) setSteps(['done', 'done', 'run']);
+      else setSteps([p.amount !== null ? 'done' : 'miss', p.direction === 'unknown' ? 'miss' : 'done', 'run']);
       setTimeout(() => {
         setSteps((s) => [s[0], s[1], 'done']);
         setResult(r);
@@ -68,7 +69,10 @@ export default function ImportScan() {
   }, [result]);
 
   const p = result?.session.parsed;
-  const statusText = !p
+  const rows = result?.session.list?.rows.length;
+  const statusText = rows
+    ? 'You check each one before it is added'
+    : !p
     ? 'Checking the payment status'
     : p.direction === 'failed'
       ? 'Status: failed (not counted)'
@@ -79,7 +83,7 @@ export default function ImportScan() {
           : p.direction === 'out'
             ? 'Status: successful (not failed or pending)'
             : "Status: couldn't tell";
-  const foundText = steps[0] === 'miss' ? "Couldn't find the amount, you can type it" : 'Found amount, payee and time';
+  const foundText = rows ? `Found ${rows} payments` : steps[0] === 'miss' ? "Couldn't find the amount, you can type it" : 'Found amount, payee and time';
 
   return (
     <Screen

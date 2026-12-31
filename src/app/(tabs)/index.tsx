@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Button, Card, Icon, Pill, Screen, T } from '@/components/ui';
 import { CountUp, DayArc, FillBar } from '@/components/motion';
-import { dayMonth, dayPlan, isWorkDay, nextPayday, parseISODate, prettyDate, WEEKDAY_LONG, WEEKDAY_SHORT } from '@/domain/budget';
+import { addDays, dayMonth, dayPlan, isWorkDay, nextPayday, parseISODate, prettyDate, WEEKDAY_LONG, WEEKDAY_SHORT } from '@/domain/budget';
 import { useToday } from '@/features/core/useToday';
 import { fmt } from '@/domain/money';
+import { backUpAndAsk } from '@/features/backup';
 import { DateTile, EntryRow, LinkText, ListCard, PendingBanner } from '@/features/core/components';
-import { billsInCycle, cycleSummary, editRoute, entriesOn, greeting, lowMoney, overPlan, planTotalsEmpty } from '@/features/core/helpers';
+import { backupStatus, billsInCycle, daysAway, cycleSummary, editRoute, entriesOn, greeting, lowMoney, overPlan, planTotalsEmpty } from '@/features/core/helpers';
 import { actions, useStore } from '@/store';
 import { C, F, R, SHADOW } from '@/theme/tokens';
 
@@ -37,6 +38,11 @@ export default function Today() {
   const todays = useMemo(() => entriesOn(entries, plan.date), [entries, plan.date]);
   const newPlan = overPlan(profile, entries, plan);
   const warn = lowMoney(profile, entries, plan);
+  const away = daysAway(entries, today, profile.awayAckDate);
+  const backup = backupStatus(useStore((s) => s.backup), entries.length, today);
+  const backupLater = useStore((s) => s.backupLater);
+  const askBackup = !away && backup.due && !(backupLater && addDays(backupLater, 14) > today);
+  const waiting = warn?.reason === 'waiting';
   const cur = profile.currency;
   // "That's fine" is only true while the days left can still absorb it
   const showNewPlan = plan.status === 'over' && !!newPlan && cycle.left >= 0 && warn?.reason !== 'plan' && profile.overAckDate !== plan.date;
@@ -48,7 +54,7 @@ export default function Today() {
   const dateLine = `${WEEKDAY_LONG[d.getDay()]}, ${dayMonth(d)} · ${work ? 'work day' : 'day off'}`;
   const name = profile.name.trim();
   const usedPct = plan.limit > 0 ? Math.round((plan.spentToday / plan.limit) * 100) : plan.spentToday > 0 ? 100 : 0;
-  const st = STATUS[plan.status];
+  const st = waiting && !over ? { label: 'Waiting for money', bg: C.amberSoft, fg: C.amber } : STATUS[plan.status];
   const noPlan = planTotalsEmpty(profile);
   const nextBill = bills.upcoming[0];
   const paydayDate = nextPayday(profile, plan.date);
@@ -105,6 +111,19 @@ export default function Today() {
 
       <PendingBanner />
 
+      {/* Back after a gap: catch up without typing every day */}
+      {away ? (
+        <Card style={{ gap: 10 }}>
+          <T v="bodySemi">{`Welcome back. ${away} days to catch up on`}</T>
+          <T v="small" color={C.inkMuted} style={{ lineHeight: 20 }}>
+            {`No need to type it all. Share one screenshot of your payment history, or tell Daysure what you have left and start fresh from today.`}
+          </T>
+          <Button small label="Read a payment list" onPress={() => router.push('/import/scan')} />
+          <Button small kind="secondary" label="Start fresh from today" onPress={() => router.push(editRoute('start'))} />
+          <LinkText label="I spent nothing" onPress={() => actions.updateProfile({ awayAckDate: today })} />
+        </Card>
+      ) : null}
+
       {noPlan ? (
         <Card>
           <T v="bodySemi">Your plan is empty</T>
@@ -125,13 +144,15 @@ export default function Today() {
             </T>
           </View>
           <T v="small" color={C.amberInk} style={{ lineHeight: 20 }}>
-            {`${warn.reason === 'plan' ? 'Trimming a bill, saving or goal would give you more room. ' : ''}${
+            {waiting
+              ? `${fmt(plan.received ?? 0, cur)} has come in this cycle and ${fmt(plan.setAside, cur)} is needed for bills, loans, savings and goals. Your daily number starts once those are covered${plan.spentBefore + plan.spentToday > 0 ? ', along with what you have already spent' : ''}.`
+              : `${warn.reason === 'plan' ? 'Trimming a bill, saving or goal would give you more room. ' : ''}${
               warn.perDay > 0
                 ? `About ${fmt(warn.perDay, cur)} a day is left until payday`
                 : 'Nothing is left for day-to-day spending until payday'
             } (${warn.daysLeft} ${warn.daysLeft === 1 ? 'day' : 'days'}).${warn.reason === 'plan' ? '' : cycle.left < 0 ? ` You're ${fmt(-cycle.left, cur)} past this cycle's spending money, so unless more comes in it has to come from savings or bills.` : ' Your bills and savings are still set aside.'}`}
           </T>
-          <LinkText label="Review your plan" onPress={() => router.push('/plan')} />
+          {waiting ? <LinkText label="Add money received" onPress={() => router.push('/add-income')} /> : <LinkText label="Review your plan" onPress={() => router.push('/plan')} />}
         </Card>
       ) : null}
 
@@ -182,17 +203,17 @@ export default function Today() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Card style={{ flex: 3, padding: 16 }}>
             <T v="caption" color={C.inkMuted} style={{ fontFamily: F.bodySemi }}>
-              This cycle
+              {waiting ? 'Still needed' : 'This cycle'}
             </T>
             <T v="h2" adjustsFontSizeToFit numberOfLines={1}>
-              {fmt(cycle.left, cur)}
+              {fmt(waiting ? -cycle.left : cycle.left, cur)}
             </T>
             <T v="caption" color={C.inkMuted}>
-              {cycle.left > plan.flexibleTotal ? 'left to spend' : `left of ${fmt(plan.flexibleTotal, cur)}`}
+              {waiting ? 'before your number starts' : cycle.left > plan.flexibleTotal ? 'left to spend' : `left of ${fmt(plan.flexibleTotal, cur)}`}
             </T>
-            <FillBar value={cycle.fraction} color={C.ink} />
+            <FillBar value={waiting ? Math.max(0, (plan.received ?? 0) / Math.max(1, (plan.received ?? 0) - cycle.left)) : cycle.fraction} color={C.ink} />
             <T v="caption" color={C.inkMuted}>
-              {`Day ${cycle.dayIndex} of ${plan.cycle.days} · ${Math.max(0, Math.round(cycle.fraction * 100))}% spent`}
+              {`Day ${cycle.dayIndex} of ${plan.cycle.days} · ${waiting ? `${fmt(plan.received ?? 0, cur)} received` : `${Math.max(0, Math.round(cycle.fraction * 100))}% spent`}`}
             </T>
           </Card>
           <Card style={{ flex: 2, padding: 16 }}>
@@ -259,6 +280,31 @@ export default function Today() {
           </View>
           <Icon name="chevron" size={18} />
         </Pressable>
+      ) : null}
+
+      {plan.received !== null && !waiting ? (
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T v="bodySemi">{`${fmt(plan.received, cur)} received this cycle`}</T>
+            <T v="caption" color={C.inkMuted}>
+              Got paid again? Add it and your number goes up.
+            </T>
+          </View>
+          <LinkText label="Add" onPress={() => router.push('/add-income')} />
+        </Card>
+      ) : null}
+
+      {askBackup ? (
+        <Card style={{ gap: 8 }}>
+          <T v="bodySemi">{backup.days === null ? 'You have no backup yet' : `Last backup: ${backup.when}`}</T>
+          <T v="small" color={C.inkMuted} style={{ lineHeight: 20 }}>
+            {`Your data is only on this phone. ${backup.since} ${backup.since === 1 ? 'entry' : 'entries'} would be lost if you lost it.`}
+          </T>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <LinkText label="Back up now" onPress={() => backUpAndAsk().catch(() => Alert.alert("Couldn't make a backup", 'Please try again.'))} />
+            <LinkText label="Later" onPress={() => actions.putOffBackup(today)} />
+          </View>
+        </Card>
       ) : null}
 
       {/* One-time share how-to */}

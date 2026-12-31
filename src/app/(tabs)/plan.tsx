@@ -228,6 +228,12 @@ function Income() {
           <Empty text="No income added yet." />
         )}
       </ListCard>
+      {plan.received !== null ? (
+        <T v="caption" color={C.inkMuted}>
+          {`Your number only uses money that has arrived: ${fmt(plan.received, cur)} so far this cycle, with ${fmt(plan.setAside, cur)} covered first.`}
+        </T>
+      ) : null}
+      <LinkText label="Add money received" onPress={() => router.push('/add-income')} />
       {t.irregularBuffer > 0 ? (
         <T v="caption" color={C.inkMuted}>
           {`Your income varies, so Daysure plans on ${fmt(t.income, cur)} and keeps ${fmt(t.irregularBuffer, cur)} as a buffer for slower months.`}
@@ -252,7 +258,7 @@ function Income() {
       </ListCard>
       {!monthly ? (
         <T v="caption" color={C.inkMuted}>
-          {`You're paid ${frequencyLabel(profile).toLowerCase()}, so each ${plan.cycle.days}-day cycle gets about ${fmt(perCycle, cur)} of this to spend.`}
+          {`You're paid ${frequencyLabel(profile).toLowerCase()}, ${plan.received !== null ? `so a typical ${plan.cycle.days}-day cycle would leave about ${fmt(perCycle, cur)} to spend.` : `so each ${plan.cycle.days}-day cycle gets about ${fmt(perCycle, cur)} of this to spend.`}`}
         </T>
       ) : null}
       {profile.start && !profile.start.auto ? (

@@ -15,8 +15,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { shareBackup } from '@/features/backup';
+import { onPlusChange } from '@/features/plus/state';
 import { startBilling } from '@/features/plus/billing';
 import { scheduleReminders } from '@/features/reminders';
+import { updateWidget } from '@/widget/update';
 import { clearStorageProblem, getState, storageProblem, subscribe } from '@/store';
 import { C } from '@/theme/tokens';
 
@@ -34,6 +36,7 @@ function useReminderSync() {
     const run = () => {
       const s = getState();
       if (s.onboarded) void scheduleReminders(s.profile);
+      updateWidget();
     };
     const later = (ms = 1500) => {
       if (timer) clearTimeout(timer);
@@ -44,6 +47,7 @@ function useReminderSync() {
       if (s.profile !== last.profile || s.entries !== last.entries || s.onboarded !== last.onboarded) later();
       last = s;
     });
+    const unplus = onPlusChange(() => later());
     const app = AppState.addEventListener('change', (st) => {
       if (st === 'active') later(300);
     });
@@ -51,6 +55,7 @@ function useReminderSync() {
     return () => {
       if (timer) clearTimeout(timer);
       unsub();
+      unplus();
       app.remove();
     };
   }, []);
@@ -61,7 +66,7 @@ function useBilling() {
   useEffect(() => startBilling(), []);
 }
 
-const LINKS = ['/', '/add-expense'];
+const LINKS = ['/', '/add-expense', '/paywall'];
 
 /** Opens the screen a tapped reminder is about. Rendered next to the navigator so it is ready to navigate. */
 function ReminderLinks() {
@@ -160,6 +165,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="add-expense" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="add-income" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="share/handle" options={{ presentation: 'transparentModal', animation: 'fade' }} />
           <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="settings" />

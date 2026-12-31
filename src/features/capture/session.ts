@@ -3,11 +3,14 @@
  * the parse result lives here. If the app is killed, the PendingImport in the store still has the
  * image/text, so the receipt can be read again from Today.
  */
+import type { PaymentList } from './list';
 import type { ParsedReceipt } from './parser';
 
 export interface CaptureSession {
   id: string;
   parsed: ParsedReceipt;
+  /** set when the screen shows several payments (a history), not one */
+  list?: PaymentList;
   source: 'share' | 'screenshot';
   pendingId: string | null;
   imageUri?: string;

@@ -19,7 +19,7 @@ export interface Emi extends Recurring {
   endDate?: string | null;
 }
 
-export type PayFrequency = 'monthly' | 'weekly' | 'fortnightly';
+export type PayFrequency = 'monthly' | 'twicemonthly' | 'fourweekly' | 'fortnightly' | 'weekly';
 
 /** Money the user owes someone (owe) or is owed (owed). Settling creates an Entry. */
 export interface Debt {
@@ -58,9 +58,11 @@ export interface Profile {
   currency: CurrencyCode;
   /** day of month salary arrives; cycle runs payday → day before next payday (monthly) */
   payday: number;
-  /** how often pay arrives. Weekly/fortnightly cycles start on `payAnchor` and repeat every 7/14 days. Default monthly. */
+  /** the other payday of the month when paid twice a month (1-31, clamped to month length) */
+  payday2?: number;
+  /** how often pay arrives. Weekly/two-weekly/four-weekly cycles start on `payAnchor` and repeat every 7/14/28 days. Default monthly. */
   payFrequency?: PayFrequency;
-  /** ISO date of any past/next payday, used for weekly/fortnightly cycles */
+  /** ISO date of any past/next payday, used for weekly/two-weekly/four-weekly cycles */
   payAnchor?: string | null;
   /** days the user goes to work (weekday indexes). Non-work days are "weekend" days. */
   workDays: Weekday[];
@@ -68,6 +70,11 @@ export interface Profile {
   irregularIncome: boolean;
   /** when irregularIncome: plan on this share of the entered income (default 0.85 = a lower, typical month) */
   irregularFactor?: number;
+  /**
+   * Plan only on money that has arrived: from the cycle holding this date, a cycle's income is the income entries
+   * logged in it, not the monthly figure. Unset = plan on the monthly figure.
+   */
+  receivedFrom?: string | null;
   bills: Recurring[]; // rent, utilities, subscriptions
   emis: Emi[];
   routineMonthly: number; // groceries, fuel, etc. planned per month
@@ -89,6 +96,8 @@ export interface Profile {
   customCategories?: string[];
   /** date (yyyy-mm-dd) the user acknowledged an overspend on Today */
   overAckDate?: string | null;
+  /** date (yyyy-mm-dd) the user dismissed "welcome back" */
+  awayAckDate?: string | null;
   reminders: { morning: boolean; morningAt: string; evening: boolean; eveningAt: string; quietWeekends: boolean };
 }
 

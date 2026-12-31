@@ -6,10 +6,11 @@ import { useSyncExternalStore } from 'react';
 import { getLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
 
-import { setMonthFirst, toISODate, withJoinStart, withEntryPatch, withoutEntry } from '@/domain/budget';
+import { planOnReceived, setMonthFirst, todayISO, toISODate, withJoinStart, withEntryPatch, withoutEntry } from '@/domain/budget';
 import { currencyForCountry, SYMBOL } from '@/domain/money';
 import { COUNTRIES } from '@/features/onboarding/logic';
 import { cleanEntries, cleanPending, cleanProfile } from '@/domain/sanitize';
+import type { BackupMark } from '@/features/core/helpers';
 import type { CurrencyCode, Entry, PendingImport, Profile } from '@/domain/types';
 
 export interface AppState {
@@ -19,6 +20,10 @@ export interface AppState {
   pending: PendingImport[];
   /** ids of the share-flow how-to already seen */
   seenShareHowTo: boolean;
+  /** the last backup the user says they saved */
+  backup: BackupMark | null;
+  /** date the backup nudge on Today was put off */
+  backupLater: string | null;
 }
 
 export const DEFAULT_PROFILE: Profile = {
@@ -66,7 +71,7 @@ function firstProfile(): Profile {
 }
 
 function initial(): AppState {
-  return { onboarded: false, profile: firstProfile(), entries: [], pending: [], seenShareHowTo: false };
+  return { onboarded: false, profile: firstProfile(), entries: [], pending: [], seenShareHowTo: false, backup: null, backupLater: null };
 }
 
 /** Fill defaults and upgrade older saved data. Also used when restoring a backup. */
@@ -79,12 +84,15 @@ export function migrate(parsed: Partial<AppState>): AppState {
     d.setMonth(d.getMonth() + e.monthsLeft - 1);
     return { ...e, endDate: toISODate(d) };
   });
+  const mark = parsed.backup;
   return {
     onboarded: parsed.onboarded === true,
     seenShareHowTo: parsed.seenShareHowTo === true,
     profile,
     entries: cleanEntries(parsed.entries, profile.currency),
     pending: cleanPending(parsed.pending),
+    backup: mark && typeof mark.at === 'string' && Number.isFinite(Date.parse(mark.at)) && typeof mark.entries === 'number' ? { at: mark.at, entries: mark.entries } : null,
+    backupLater: typeof parsed.backupLater === 'string' ? parsed.backupLater : null,
   };
 }
 
@@ -166,6 +174,9 @@ export const actions = {
   updateProfile(patch: Partial<Profile>) {
     set((s) => ({ profile: { ...s.profile, ...patch } }));
   },
+  setPlanOnReceived(on: boolean) {
+    set((s) => planOnReceived(s.profile, s.entries, on, todayISO()));
+  },
   completeOnboarding() {
     set((s) => ({ onboarded: true, profile: withJoinStart(s.profile) }));
   },
@@ -195,6 +206,12 @@ export const actions = {
   /** Rename or merge a category on every entry, in one save. */
   moveCategory(from: string, to: string) {
     set((s) => ({ entries: s.entries.map((x) => (x.category === from ? { ...x, category: to } : x)) }));
+  },
+  markBackup(backup: BackupMark) {
+    set({ backup, backupLater: null });
+  },
+  putOffBackup(date: string) {
+    set({ backupLater: date });
   },
   markShareHowToSeen() {
     set({ seenShareHowTo: true });

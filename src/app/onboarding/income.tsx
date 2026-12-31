@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { T } from '@/components/ui';
 import { cents, paysPerMonth } from '@/domain/budget';
 import { fmt } from '@/domain/money';
-import type { Recurring } from '@/domain/types';
+import type { PayFrequency, Recurring } from '@/domain/types';
 import { markAnswered, useDraft } from '@/features/onboarding/draft';
 import { type Item, itemProblem, useItems } from '@/features/onboarding/items';
 import { AddChip, AmountInput, Bubble, ItemEditor, ListCard, NextButton, ObScaffold, Reply, Toggle, useObFlow } from '@/features/onboarding/kit';
@@ -12,6 +12,12 @@ import { actions, getState, useStore } from '@/store';
 import { C, F } from '@/theme/tokens';
 
 const SALARY_ID = 'inc_salary';
+const WHY: Partial<Record<PayFrequency, string>> = {
+  weekly: 'because most months hold more than 4 paydays',
+  fortnightly: 'because some months hold 3 paydays',
+  fourweekly: 'because you get 13 paydays a year',
+  twicemonthly: 'which is two paychecks',
+};
 const SUGGEST = ['Freelance', 'Business', 'Interest / dividends', 'Family support', 'Rent received', 'Other'];
 
 export default function Income() {
@@ -93,9 +99,9 @@ export default function Income() {
         <T v="caption" color={C.inkMuted}>
           {profile.region === 'IN' ? 'Not sure? Check your last salary credit message.' : 'Not sure? Check your last pay stub or bank deposit.'}
         </T>
-        {!monthly && paycheck && salary ? (
+        {!monthly && paycheck && salary && WHY[profile.payFrequency ?? 'monthly'] ? (
           <T v="caption" color={C.inkMuted}>
-            {`That's about ${fmt(Math.round(salary.amount), cur)} in an average month, because ${profile.payFrequency === 'weekly' ? 'most months hold more than 4 paydays' : 'some months hold 3 paydays'}.`}
+            {`That's about ${fmt(Math.round(salary.amount), cur)} in an average month, ${WHY[profile.payFrequency ?? 'monthly']}.`}
           </T>
         ) : null}
       </View>
@@ -106,14 +112,41 @@ export default function Income() {
             My income changes month to month
           </T>
           <T v="caption" color={C.inkMuted}>
-            I&apos;ll plan on 85% of it and keep the rest as a buffer
+            Freelance, tips, shifts or commission
           </T>
         </View>
-        <Toggle label="Income changes month to month" on={profile.irregularIncome} onChange={(v) => actions.updateProfile({ irregularIncome: v })} />
+        <Toggle label="Income changes month to month" on={profile.irregularIncome} onChange={(v) => {
+          if (!v) actions.setPlanOnReceived(false);
+          actions.updateProfile({ irregularIncome: v });
+        }} />
       </View>
       {profile.irregularIncome ? (
-        <Reply k={`irr-${t.income}`}>
-          {total > 0
+        <View accessibilityRole="radiogroup" accessibilityLabel="How to plan" style={{ gap: 8 }}>
+          {[
+            { on: !profile.receivedFrom, t: 'Plan on a lower, typical month', s: 'Uses 85% of the amount above. Your number is steady.', pick: () => actions.setPlanOnReceived(false) },
+            { on: !!profile.receivedFrom, t: 'Plan only on money that has arrived', s: 'You add each payment when it comes in. Bills are covered first, then your number goes up.', pick: () => actions.setPlanOnReceived(true) },
+          ].map((o) => (
+            <Pressable
+              key={o.t}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: o.on }}
+              onPress={o.pick}
+              style={{ backgroundColor: o.on ? C.mintSoft : C.white, borderWidth: 1.5, borderColor: o.on ? C.harbor : C.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2 }}>
+              <T v="bodySemi" style={{ fontSize: 14 }}>
+                {o.t}
+              </T>
+              <T v="caption" color={C.inkMuted}>
+                {o.s}
+              </T>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {profile.irregularIncome ? (
+        <Reply k={`irr-${t.income}-${!!profile.receivedFrom}`}>
+          {profile.receivedFrom
+            ? 'Good. Enter a typical amount above so I can check the plan adds up, but your daily number will only use money you have added.'
+            : total > 0
             ? `Planning on ${fmt(t.income, cur)} a month, ${fmt(t.irregularBuffer, cur)} kept as a buffer for slower months. Anything above that is a bonus, not a reason to spend more.`
             : 'Good call. I’ll plan on 85% of what you enter, so a slower month doesn’t catch you out.'}
         </Reply>

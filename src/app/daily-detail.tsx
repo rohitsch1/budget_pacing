@@ -76,8 +76,14 @@ export default function DailyDetail() {
     <Screen scroll>
       <Header title="How today's limit works" />
       <Card style={{ paddingVertical: 6, gap: 0 }}>
+        {plan.received !== null ? (
+          <>
+            <Row label="Received so far" value={fmt(plan.received, cur)} />
+            <Row label="Bills, loans, savings and goals first" value={fmt(-plan.setAside, cur)} />
+          </>
+        ) : null}
         <Row label={profile.start && from === profile.start.date ? `Free to spend from ${shortDay(from)}` : 'Free to spend this cycle'} value={fmt(plan.flexibleTotal, cur)} />
-        <Row label={spentLabel} value={fmt(-plan.spentBefore, cur)} />
+        <Row label={plan.spentBefore < 0 ? spentLabel.replace('Spent', 'Money back, less spends,') : spentLabel} value={fmt(-plan.spentBefore, cur)} />
         <Row label="Left this morning" value={fmt(plan.remaining, cur)} strong />
         {plan.extrasReserved > 0 ? (
           <Row

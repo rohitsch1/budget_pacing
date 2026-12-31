@@ -43,12 +43,12 @@ export interface ParseOptions {
 // ---------------------------------------------------------------------------
 // Known apps & banks
 // ---------------------------------------------------------------------------
-interface AppDef {
+export interface AppDef {
   name: string;
   re: RegExp;
   region: 'IN' | 'US';
 }
-const APPS: AppDef[] = [
+export const APPS: AppDef[] = [
   { name: 'Kiwi', re: /\bkiwi\b/i, region: 'IN' },
   { name: 'Google Pay', re: /\bgoogle\s*pay\b|\bg\s?pay\b|google transaction id/i, region: 'IN' },
   { name: 'PhonePe', re: /\bphone\s?pe\b/i, region: 'IN' },
@@ -133,12 +133,12 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function toNumber(s: string): number {
+export function toNumber(s: string): number {
   return Number(s.replace(/[,\s]/g, ''));
 }
 
 /** Common OCR slips around money and labels. */
-function normalizeLine(raw: string): string {
+export function normalizeLine(raw: string): string {
   return raw
     .replace(/\u00a0/g, ' ')
     .replace(/[‐‑‒–—]/g, '-')
@@ -156,7 +156,7 @@ const CURRENCY_TOKENS: [RegExp, CurrencyCode][] = [
   [/^(£|gbp)$/i, 'GBP'],
   [/^(aed)$/i, 'AED'],
 ];
-function currencyOf(tok: string): CurrencyCode | null {
+export function currencyOf(tok: string): CurrencyCode | null {
   for (const [re, c] of CURRENCY_TOKENS) if (re.test(tok.trim())) return c;
   return null;
 }
@@ -282,7 +282,7 @@ function findDirection(lines: string[], text: string): Direction {
 // ---------------------------------------------------------------------------
 // Payee
 // ---------------------------------------------------------------------------
-function cleanPayee(raw: string): string | null {
+export function cleanPayee(raw: string): string | null {
   let p = raw
     .replace(/\(.*?\)/g, ' ')
     .replace(/\b[\w.\-]+@[\w.\-]+\b/g, ' ') // VPA / email
@@ -405,7 +405,7 @@ function findDate(lines: string[], now: Date, preferUS: boolean): { ymd: YMD; li
   return { ymd: r, line };
 }
 
-function findDateIn(text: string, now: Date, preferUS: boolean, relative: boolean): YMD | null {
+export function findDateIn(text: string, now: Date, preferUS: boolean, relative: boolean): YMD | null {
   let m = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
   if (m) {
     const r = validYMD(+m[1], +m[2] - 1, +m[3]);
@@ -462,7 +462,7 @@ function findDateIn(text: string, now: Date, preferUS: boolean, relative: boolea
   return null;
 }
 
-function timeIn(text: string): { h: number; min: number } | null {
+export function timeIn(text: string): { h: number; min: number } | null {
   for (const m of text.matchAll(/(?<![\d:.$₹])(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([ap]\.?\s?m\.?)?(?![\d])/gi)) {
     let h = +m[1];
     const min = +m[2];
