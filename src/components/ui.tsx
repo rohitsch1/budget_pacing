@@ -101,11 +101,11 @@ export function Screen({
   const bg = dark ? C.harbor : C.paper;
   const inner: ViewStyle = {
     paddingHorizontal: padded ? S.gutter : 0,
-    paddingTop: insets.top + 8,
+    paddingTop: 8,
     gap: 14,
   };
   return (
-    <View style={{ flex: 1, backgroundColor: bg }}>
+    <View style={{ flex: 1, backgroundColor: bg, paddingTop: insets.top }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={[inner, { paddingBottom: 24 }, style]}

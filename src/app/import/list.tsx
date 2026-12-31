@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 
 import { Button, Header, Icon, Pill, Screen, T } from '@/components/ui';
 import { showUndo } from '@/components/undo';
-import { dayPlan, prettyDate } from '@/domain/budget';
+import { cycleOf, dayPlan, prettyDate, todayISO } from '@/domain/budget';
 import { fmt } from '@/domain/money';
 import { alreadyAdded } from '@/features/capture/list';
 import { finishSession } from '@/features/capture/pipeline';
@@ -55,7 +55,12 @@ export default function ImportList() {
 
   const cur = getState().profile.currency;
   const byReceived = !!getState().profile.receivedFrom;
+  // Spends from before this cycle, or before the day they told us what was left, are in the records but not in today's number.
+  const { start } = getState().profile;
+  const cycleStart = cycleOf(getState().profile, todayISO()).start;
+  const countsFrom = start && start.date > cycleStart ? start.date : cycleStart;
   const picked = rows.filter((r) => r.on);
+  const older = picked.some((r) => r.at.slice(0, 10) < countsFrom);
   const spent = picked.filter((r) => !r.incoming).reduce((a, r) => a + r.amount, 0);
   const patch = (i: number, p: Partial<(typeof rows)[number]>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...p } : r)));
 
@@ -154,6 +159,11 @@ export default function ImportList() {
           );
         })}
       </ListCard>
+      {older ? (
+        <T v="small" color={C.inkMuted} style={{ lineHeight: 20 }}>
+          {`Anything before ${prettyDate(countsFrom)} is saved in your activity but won't change today's number. ${start && start.date === countsFrom ? 'It was already gone when you told Daysure what you had left.' : 'It belongs to your last pay cycle.'}`}
+        </T>
+      ) : null}
     </Screen>
   );
 }
