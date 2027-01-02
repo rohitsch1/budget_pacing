@@ -1,8 +1,12 @@
 # Daysure Plus subscriptions (RevenueCat)
 
-Without a key, Plus is free for everyone. To start charging:
+Without a key, Plus is free for everyone.
 
-1. **Play Console:** create the app `app.pace.daily`, then a yearly and a monthly auto-renewing subscription. Add a free trial offer if you want one.
+**US launch price (chosen 2 January 2027):** $29.99 a year with a 7-day free trial, or $4.99 a month without a trial. The app shows whatever price the store returns, so set these in Play Console; they are not in the code.
+
+To start charging:
+
+1. **Play Console:** create the app `app.pace.daily`, then a yearly ($29.99) and a monthly ($4.99) auto-renewing subscription. Add a 7-day free trial offer to the yearly one only, and review the local price for each country.
 2. **RevenueCat:** create a project and connect the Play app with a service account JSON file. Google can take up to 36 hours to accept it.
 3. **RevenueCat product catalog:** add both products, create an entitlement with the identifier `plus`, attach both products, and create a default offering with the Annual and Monthly packages.
 4. **RevenueCat restore behavior:** keep "Transfer to new App User ID", because the app has no accounts.
